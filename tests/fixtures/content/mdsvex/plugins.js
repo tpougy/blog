@@ -1,3 +1,3 @@
 import { toc } from "@mdsvex/plugin-toc";
-import { semComentario } from "./sem-comentario.js";
-export default [toc(), semComentario()];
+import { marcaTitulos } from "./marca-titulos.js";
+export default [toc(), marcaTitulos()];

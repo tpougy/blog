@@ -81,16 +81,18 @@ for (const lang of ["en", "pt"] as const) {
 
     test("o conteúdo traz plugins e blocos", async ({ page }) => {
       const problems = consoleProblems(page);
-      const response = await page.goto(live);
-      // O comentário do post é tirado por um plugin do próprio conteúdo.
-      expect(await response!.text()).not.toContain("segredo");
+      await page.goto(live);
       await hydrated(page);
       // ::toc vem de um plugin do npm, declarado só no package.json do conteúdo.
       const heading = lang === "pt" ? "juros" : "interest";
       await expect(
         page.locator(`article nav.toc a[href="#${heading}"]`),
       ).toBeVisible();
-      await expect(page.locator(`article h2#${heading}`)).toBeVisible();
+      // O atributo do título vem de um plugin do próprio conteúdo.
+      await expect(page.locator(`article h2#${heading}`)).toHaveAttribute(
+        "data-marca",
+        "conteudo",
+      );
       // :::nota é um componente do conteúdo.
       const note = page.locator("article .nota");
       await expect(note).toHaveCSS("border-top-color", "rgb(9, 9, 9)");
@@ -188,10 +190,11 @@ for (const lang of ["en", "pt"] as const) {
       expect(await liveScripts()).toMatch(code);
 
       const textScripts = scripts(page);
-      await page.goto(`/${lang}/blog/02-texto/`);
+      await page.goto(`/${lang}/blog/01-getting-started/`);
       const loaded = await textScripts();
       expect(loaded.length).toBeGreaterThan(0);
       expect(loaded).not.toMatch(code);
+      expect(loaded).not.toContain("configuration of Nano");
       expect(loaded).not.toContain(`quokka${lang}`);
     });
 
@@ -237,6 +240,13 @@ for (const lang of ["en", "pt"] as const) {
         "text-underline-offset",
         "7px",
       );
+    });
+
+    test("um post só de texto não é hidratado", async ({ page }) => {
+      await page.goto(`/${lang}/blog/01-getting-started/`);
+      await expect(page.locator("article")).toContainText(
+        "configuration of Nano",
+      );
       await expect(page.locator("[data-live]")).toHaveCount(0);
     });
 
@@ -246,9 +256,14 @@ for (const lang of ["en", "pt"] as const) {
       test.skip(minimal, "o conteúdo mínimo não tem a pasta mdsvex/");
       const problems = consoleProblems(page);
       await page.goto(post);
-      await expect(page.locator("article .nota")).toContainText(
-        lang === "pt" ? "Nota sem script." : "A note without script.",
-      );
+      const note = page.locator("article .nota");
+      const text =
+        lang === "pt" ? "Nota sem script." : "A note without script.";
+      await expect(note).toContainText(text);
+      // O bloco basta para o post ser hidratado, e o botão dele responde.
+      await hydrated(page);
+      await note.locator(".fecha").click();
+      await expect(note).not.toContainText(text);
       // O blockquote do conteúdo entra no lugar do HTML puro; as imagens
       // continuam com o componente do blog (testes abaixo).
       await expect(page.locator("article blockquote")).toHaveClass("citacao");

@@ -38,8 +38,6 @@ const obj = { a: 1 };
 
 [Link](https://example.com)
 
-<!-- segredo -->
-
 :::nota[Oi]
 *Bold* note text, taxa {taxa}.
 :::

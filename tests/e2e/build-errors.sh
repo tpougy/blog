@@ -107,8 +107,8 @@ expect_failure "plugins.js com await solto" \
 
 # Um plugin que quebra ao ler um post.
 dir="$(fixtures)"
-sed -i 's/node\.remove()/{ throw new Error("falha-no-post"); }/' \
-  "$dir/mdsvex/sem-comentario.js"
+sed -i 's/node\.attrs\["data-marca"\] = "conteudo";/throw new Error("falha-no-post");/' \
+  "$dir/mdsvex/marca-titulos.js"
 expect_failure "plugin que lança num post" "falha-no-post" CONTENT_SOURCE="$dir"
 
 dir="$(fixtures)"

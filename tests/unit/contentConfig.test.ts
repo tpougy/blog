@@ -60,3 +60,20 @@ test("um plugins.js que não carrega é um erro que cita o arquivo e a causa", (
   expect(error?.message).toContain("404");
   expect((error?.cause as Error).message).toBe("404");
 });
+
+test("só com plugins.js não há elementos", () => {
+  const root = project({
+    "plugins.js": "export default [{ name: String(1) }];",
+  });
+  expect(loadContentConfig(root)).toEqual({
+    plugins: [{ name: "1" }],
+    components: [],
+  });
+});
+
+test("só com elements.js não há plugins", () => {
+  expect(loadContentConfig(project({ "elements.js": "" }))).toEqual({
+    plugins: [],
+    components: ["./content/mdsvex/elements.js"],
+  });
+});

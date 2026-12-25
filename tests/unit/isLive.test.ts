@@ -64,3 +64,26 @@ test("um <script> dentro de outro elemento não dá estado ao post", () => {
   expect(isLive(`<svelte:head>\n${SCRIPT}\n</svelte:head>`)).toBe(false);
   expect(isLive(`> <script>\n> </script>`)).toBe(false);
 });
+
+// Um bloco ou elemento de diretiva é um componente do conteúdo, usado sem
+// import: sem hidratar, um botão dele não faria nada.
+test.each([
+  ["contêiner", ":::nota\ntexto\n:::"],
+  ["contêiner com rótulo", ":::nota[Oi]\ntexto\n:::"],
+  ["folha", "::toc"],
+  ["folha em uma lista", "- ::toc"],
+  ["em linha", "um :abbr[x] no texto"],
+  ["contêiner dentro de {#if}", "{#if true}\n\n:::nota\nx\n:::\n\n{/if}"],
+])("uma diretiva torna o post interativo: %s", (_, source) => {
+  expect(isLive(source)).toBe(true);
+});
+
+test.each([
+  ["em cerca", "```md\n:::nota\n::toc\n:abbr[x]\n```"],
+  ["em código de linha", "use `:::nota`, `::toc` e `:abbr[x]`"],
+  ["em comentário", "<!--\n:::nota\nx\n:::\n-->"],
+  ["dois-pontos na prosa", "nota: isto, às 10:30, a::b e std::vec"],
+  ["endereço com porta", "veja http://exemplo.com:80/x :smile:"],
+])("não é diretiva: %s", (_, source) => {
+  expect(isLive(source)).toBe(false);
+});
