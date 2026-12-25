@@ -1,5 +1,132 @@
 // Precisa do conteúdo de tests/fixtures: rode com `bun run test:content`.
+import type { Page } from "@playwright/test";
+import { blockExternal } from "./block-external.mjs";
 import { expect, test } from "./test";
+
+// Avisos do Svelte (hidratação que não bate, por exemplo) e erros no console.
+// Recursos externos são bloqueados nos testes, e o navegador reclama deles.
+function consoleProblems(page: Page) {
+  const problems: string[] = [];
+  page.on("console", (message) => {
+    const { url } = message.location();
+    if (url && !url.startsWith("http://localhost")) return;
+    if (
+      message.type() === "error" ||
+      (message.type() === "warning" && /svelte|hydrat/i.test(message.text()))
+    ) {
+      problems.push(message.text());
+    }
+  });
+  return problems;
+}
+
+// O corpo de todo JavaScript que a página baixar.
+function scripts(page: Page) {
+  const bodies: Promise<string>[] = [];
+  page.on("response", (response) => {
+    const type = response.headers()["content-type"] ?? "";
+    if (type.includes("javascript")) bodies.push(response.text());
+  });
+  return async () => {
+    await page.waitForLoadState("networkidle");
+    return (await Promise.all(bodies)).join("\n");
+  };
+}
+
+// Usa tudo que é interativo no post 03-vivo, a partir do estado inicial.
+async function interact(page: Page, expensive: string) {
+  const total = page.locator("article .total");
+  await expect(total).toHaveText("1796");
+  await page.locator(".taxa").fill("9");
+  await expect(total).toHaveText("2813");
+  await expect(page.locator("article")).toContainText(expensive);
+  await page.click(".mais"); // Barra.svelte, com bind:
+  await expect(total).toHaveText("3138");
+  await page.click(".caixa"); // componente compartilhado, decrementa
+  await expect(total).toHaveText("2813");
+  // Componente com $state vindo de um pacote do conteúdo.
+  const counter = page.locator(".contador");
+  await expect(counter).toHaveText("cliques: 0");
+  await counter.click();
+  await expect(counter).toHaveText("cliques: 1");
+}
+
+for (const lang of ["en", "pt"] as const) {
+  const live = `/${lang}/blog/03-vivo/`;
+  const expensive =
+    lang === "pt" ? "Isso está muito caro." : "This is very expensive.";
+
+  test.describe(`${lang}: post .svx interativo`, () => {
+    test("os componentes reagem", async ({ page }) => {
+      const problems = consoleProblems(page);
+      await page.goto(live);
+      await expect(page.locator("[data-live]")).toHaveAttribute(
+        "data-live",
+        `/content/posts/${lang}/03-vivo/article.svx`,
+      );
+      await expect(page.locator(".caixa")).toHaveCSS("color", "rgb(1, 2, 3)");
+      await expect(page.locator(".caixa")).toHaveCSS("border-top-width", "4px");
+      await page.waitForLoadState("networkidle");
+      await interact(page, expensive);
+      expect(problems).toEqual([]);
+    });
+
+    test("continuam reagindo com as transições de página", async ({ page }) => {
+      const problems = consoleProblems(page);
+      await page.goto(`/${lang}/blog/`);
+      // Uma recarga completa apagaria a marca.
+      await page.evaluate(() => Object.assign(window, { mesmaPagina: true }));
+      await page.click(`a[href="${live}"]`);
+      await page.waitForURL(live);
+      await page.waitForLoadState("networkidle");
+      await interact(page, expensive);
+      await page.goBack();
+      await page.waitForURL(`/${lang}/blog/`);
+      await expect(page.locator(`a[href="${live}"]`)).toBeVisible();
+      await page.goForward();
+      await page.waitForURL(live);
+      await page.waitForLoadState("networkidle");
+      await interact(page, expensive);
+      expect(await page.evaluate(() => "mesmaPagina" in window)).toBe(true);
+      expect(problems).toEqual([]);
+    });
+
+    test("o post de texto não baixa o código do interativo", async ({
+      page,
+      context,
+    }) => {
+      // Marca que sobrevive à compilação de article.svx: o HTML do <output>.
+      const code = /<output class=\\?"total/;
+      const liveTab = await context.newPage();
+      const liveScripts = scripts(liveTab);
+      await liveTab.goto(live);
+      expect(await liveScripts()).toMatch(code);
+
+      const textScripts = scripts(page);
+      await page.goto(`/${lang}/blog/02-texto/`);
+      const loaded = await textScripts();
+      expect(loaded.length).toBeGreaterThan(0);
+      expect(loaded).not.toMatch(code);
+      expect(loaded).not.toContain(`quokka${lang}`);
+    });
+
+    test("sem JavaScript o HTML já traz o conteúdo", async ({
+      browser,
+      baseURL,
+    }) => {
+      const context = await browser.newContext({
+        javaScriptEnabled: false,
+        baseURL,
+      });
+      await blockExternal(context);
+      const page = await context.newPage();
+      await page.goto(live);
+      await expect(page.locator("article .total")).toHaveText("1796");
+      await expect(page.locator(".contador")).toHaveText("cliques: 0");
+      await context.close();
+    });
+  });
+}
 
 for (const lang of ["en", "pt"] as const) {
   const post = `/${lang}/blog/02-texto/`;

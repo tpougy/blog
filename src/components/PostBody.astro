@@ -1,6 +1,7 @@
 ---
 import type { Component } from "svelte";
 import { render } from "svelte/server";
+import { isLive } from "../mdsvex/isLive.ts";
 
 interface Props {
   // Id da entrada na coleção "posts": pt/01-slug/article.
@@ -13,14 +14,28 @@ const posts = import.meta.glob<{ default: Component }>(
   { eager: true },
 );
 
-const { id } = Astro.props;
-const post = posts[`/content/posts/${id}.svx`];
+const { id, body } = Astro.props;
+const file = `/content/posts/${id}.svx`;
+const post = posts[file];
 if (!post) {
   // O id é o caminho em minúsculas e sem caracteres especiais (ou o `slug`).
   throw new Error(
     `content/posts/${id}.svx não existe: a pasta do post deve ter só letras minúsculas, números e hífens`,
   );
 }
+const html = render(post.default).body;
 ---
 
-<Fragment set:html={render(post.default).body} />
+{
+  isLive(body) ? (
+    <div data-live={file} set:html={html} />
+  ) : (
+    <Fragment set:html={html} />
+  )
+}
+
+<script>
+  import { activatePost } from "../mdsvex/activate.ts";
+
+  document.addEventListener("astro:page-load", activatePost);
+</script>

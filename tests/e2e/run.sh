@@ -19,6 +19,8 @@ else
   # Uma cópia, para nada escrever nos fixtures através do link.
   cp -R tests/fixtures/content "$scratch/content"
   ln -s "$scratch/content" content
+  # Sem o build.sh, as dependências do conteúdo são instaladas aqui.
+  (cd content && bun install --frozen-lockfile)
   bun astro sync
   bun astro build
   bun pagefind --site dist

@@ -39,7 +39,9 @@ export default function closedBlocks(): Plugin {
         const open = findOpenBlock(code);
         if (open) {
           this.error(
-            `${id}:${open.line}: bloco {#${open.name}} sem {/${open.name}}`,
+            `${id}:${open.line}: bloco {#${open.name}} sem {/${open.name}}` +
+              // Um bloco escrito numa linha só o mdsvex também não compila.
+              " (as tags de abertura e de fechamento precisam estar em linhas próprias)",
           );
         }
       },

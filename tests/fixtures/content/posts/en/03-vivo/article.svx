@@ -1,0 +1,37 @@
+---
+title: "Live post"
+description: "EN The whole post reacts"
+date: "Mar 24 2024"
+lang: "en"
+---
+
+<script lang="ts">
+  import Barra from "./Barra.svelte";
+  import Caixa from "$components/Caixa.svelte";
+  let taxa = $state(5);
+  const total = $derived(Math.round(1000 * (1 + taxa / 100) ** 12));
+</script>
+
+## Interest
+
+At a rate of *{taxa}%*, a thousand becomes <output class="total">{total}</output>.
+
+<input class="taxa" type="range" min="1" max="10" bind:value={taxa} />
+
+<Barra bind:valor={taxa}>dentro</Barra>
+
+{#if taxa > 7}
+
+This is _very_ expensive.
+
+{/if}
+
+```ts title="juros.ts" {1}
+const obj = { a: 1 };
+```
+
+![Chart](./assets/chart.png)
+
+<Caixa bind:valor={taxa} />
+
+[Link](https://example.com)

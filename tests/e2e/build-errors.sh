@@ -51,11 +51,16 @@ expect_failure "nenhum article.svx" "os posts precisam se chamar article.svx" \
 
 dir="$(fixtures)"
 echo '{ "private": true }' >"$dir/package.json"
+rm "$dir/bun.lock"
 expect_failure "package.json sem lock" "bun.lock" CONTENT_SOURCE="$dir"
 
 dir="$(fixtures)"
 rm "$dir/posts/pt/02-texto/assets/chart.png"
 expect_failure "imagem inexistente" "article.svx" CONTENT_SOURCE="$dir"
+
+dir="$(fixtures)"
+sed -i 's/Caixa\.svelte/NaoExiste.svelte/' "$dir/posts/pt/03-vivo/article.svx"
+expect_failure "componente inexistente" "NaoExiste.svelte" CONTENT_SOURCE="$dir"
 
 dir="$(fixtures)"
 sed -i '/^title:/d' "$dir/$post"
@@ -65,6 +70,14 @@ dir="$(fixtures)"
 line=$(($(wc -l <"$dir/$post") + 2))
 printf '\n{#if true}\n\nsem fechar\n' >>"$dir/$post"
 expect_failure "bloco {#if} aberto" "$post:$line: bloco {#if} sem {/if}" \
+  CONTENT_SOURCE="$dir"
+
+# O mdsvex também não compila um bloco escrito numa linha só.
+dir="$(fixtures)"
+line=$(($(wc -l <"$dir/$post") + 2))
+printf '\n{#if true}x{/if}\n' >>"$dir/$post"
+expect_failure "bloco numa linha só" \
+  "$post:$line: bloco {#if} sem {/if} (as tags de abertura e de fechamento precisam estar em linhas próprias)" \
   CONTENT_SOURCE="$dir"
 
 # O único {/if} fecha o bloco de dentro; quem ficou aberto é o de fora.

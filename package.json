@@ -15,7 +15,8 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "test:e2e": "playwright test site.spec.ts",
-    "test:content": "bash tests/e2e/run.sh"
+    "test:content": "bash tests/e2e/run.sh",
+    "test:unit": "bun test tests/unit"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.12",

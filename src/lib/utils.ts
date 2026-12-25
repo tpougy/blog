@@ -12,7 +12,11 @@ export function readingTime(html: string, lang: keyof typeof languages) {
       ? ui.pt["content.reading_time"]
       : ui.en["content.reading_time"];
 
-  const textOnly = html.replace(/<[^>]+>/g, "");
+  // O código de um post interativo não é lido. Só os blocos que começam a linha:
+  // uma menção a <script> no meio de uma frase não apaga o texto.
+  const textOnly = html
+    .replace(/^<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gm, "")
+    .replace(/<[^>]+>/g, "");
 
   const wordCount = textOnly.split(/\s+/).length;
 

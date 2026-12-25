@@ -1,8 +1,10 @@
 import { parseFrontmatter } from "@astrojs/markdown-remark";
 import { enhancedImages } from "@sveltejs/enhanced-img";
 import type { AstroIntegration } from "astro";
+import { fileURLToPath } from "node:url";
 import { mdsvex } from "mdsvex";
 import closedBlocks from "./closed-blocks.ts";
+import { sveltePackages } from "./contentPackages.ts";
 
 // Posts em .svx: o frontmatter vai para a coleção e o corpo é compilado pelo
 // mdsvex como um componente Svelte (ver PostBody.astro).
@@ -31,8 +33,19 @@ export default function mdsvexPosts(): AstroIntegration {
             };
           },
         });
+        const content = fileURLToPath(new URL("content/", options.config.root));
         options.updateConfig({
           vite: {
+            resolve: {
+              // Componentes que os posts compartilham, no repositório de conteúdo.
+              alias: {
+                $components: `${content}components`,
+              },
+              // Um pacote do conteúdo tem a própria cópia do svelte em
+              // content/node_modules: servidor e navegador usam só a do blog.
+              dedupe: ["svelte"],
+              noExternal: sveltePackages(content),
+            },
             plugins: [
               closedBlocks(),
               enhancedImages(),
