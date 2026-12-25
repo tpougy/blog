@@ -62,10 +62,7 @@ for (const kind of ["pasta", "link"] as const) {
       const root = project(kind);
       // Todas esperam o mesmo sinal para começar juntas.
       const runs = Array.from({ length: 20 }, () =>
-        start(
-          root,
-          `until [[ -e go ]]; do :; done\n${use}\nsleep 0.2`,
-        ),
+        start(root, `until [[ -e go ]]; do :; done\n${use}\nsleep 0.2`),
       );
       await Bun.sleep(50);
       writeFileSync(join(root, "go"), "");

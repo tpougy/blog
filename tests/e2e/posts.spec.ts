@@ -410,7 +410,10 @@ for (const lang of ["en", "pt"] as const) {
     });
 
     test("a busca não cola o número da linha no código", async ({ page }) => {
-      test.skip(process.env.E2E_SERVER === "dev", "o índice só existe no build");
+      test.skip(
+        process.env.E2E_SERVER === "dev",
+        "o índice só existe no build",
+      );
       await page.goto(post);
       const content = await page.evaluate(async (lang) => {
         const path = "/pagefind/pagefind.js";
