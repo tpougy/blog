@@ -1,0 +1,19 @@
+---
+title: "Broken"
+description: "EN Fails only in the browser"
+date: "Mar 19 2024"
+lang: "en"
+draft: true
+---
+
+<script lang="ts">
+  import Quebra from "./Quebra.svelte";
+</script>
+
+EN This text stays readable.
+
+<Quebra />
+
+```ts title="ok.ts"
+const ok = true;
+```

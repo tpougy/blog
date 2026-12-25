@@ -70,6 +70,26 @@ async function oneButtonPerBlock(page: Page) {
   ).toHaveCount(count);
 }
 
+// Carrega outra cópia do script dos posts, como faz uma aba aberta durante um
+// deploy: a página passa a ter o script velho e o novo.
+async function secondScript(page: Page) {
+  await page.evaluate(async (dev) => {
+    if (dev) {
+      const path = "/src/mdsvex/activate.ts?copia";
+      const copy = await import(/* @vite-ignore */ path);
+      document.addEventListener("astro:page-load", copy.activatePost);
+    } else {
+      const script = 'script[src*="PostBody"]';
+      const { src } = document.querySelector<HTMLScriptElement>(script)!;
+      await import(/* @vite-ignore */ `${src}?copia`);
+    }
+  }, process.env.E2E_SERVER === "dev");
+}
+
+// O código do post: em dev, o .svx; no build, um article.<hash>.js.
+const postCode = (slug: string) =>
+  new RegExp(`${slug}/article\\.svx|/_astro/article\\.[^/]+\\.js`);
+
 const labels = {
   en: { copy: "Copy code", copied: "Copied" },
   pt: { copy: "Copiar código", copied: "Copiado" },
@@ -203,12 +223,49 @@ for (const lang of ["en", "pt"] as const) {
       expect(problems).toEqual([]);
     });
 
+    test("um segundo script, de outro deploy, não hidrata de novo", async ({
+      page,
+    }) => {
+      const problems = consoleProblems(page);
+      await page.goto(`/${lang}/blog/01-getting-started/`);
+      await secondScript(page);
+      await page.click(`header a[href="/${lang}/blog/"]`);
+      await page.click(`a[href="${live}"]`);
+      await page.waitForURL(live);
+      await hydrated(page);
+      // Tempo para a segunda hidratação, que não deve acontecer.
+      await page.waitForLoadState("networkidle");
+      await page.waitForTimeout(200);
+      await expect(page.locator("article .efeito")).toHaveCount(1);
+      await interact(page, expensive);
+      await oneButtonPerBlock(page);
+      expect(problems).toEqual([]);
+    });
+
+    test("um código que não chega é pedido de novo no evento seguinte", async ({
+      page,
+      pageErrors,
+    }) => {
+      const chunk = postCode("03-vivo");
+      await page.route(chunk, (route) => route.abort());
+      await page.goto(live);
+      await expect.poll(() => pageErrors.length).toBe(1);
+      await expect(page.locator("[data-hydrated]")).toHaveCount(0);
+      await page.unroute(chunk);
+      await page.evaluate(() =>
+        document.dispatchEvent(new Event("astro:page-load")),
+      );
+      await hydrated(page);
+      await interact(page, expensive);
+      expect(pageErrors).toHaveLength(1);
+      pageErrors.length = 0;
+    });
+
     test("sair antes de o código chegar não hidrata a página deixada", async ({
       page,
     }) => {
       const problems = consoleProblems(page);
-      // O código do post: em dev, o .svx; no build, um article.<hash>.js.
-      const chunk = /03-vivo\/article\.svx|\/_astro\/article\.[^/]+\.js/;
+      const chunk = postCode("03-vivo");
       let release!: () => void;
       const held = new Promise<void>((resolve) => (release = resolve));
       await page.route(chunk, async (route) => {
@@ -277,6 +334,41 @@ for (const lang of ["en", "pt"] as const) {
       await expect(page.locator("article pre.twinkleplop")).toHaveCount(1);
       await expect(page.locator("button.copy-code")).toHaveCount(0);
       await context.close();
+    });
+  });
+}
+
+// O Quebra.svelte do post 05-quebra desenha no build e lança no navegador.
+for (const lang of ["en", "pt"] as const) {
+  test.describe(`${lang}: post .svx que falha no navegador`, () => {
+    test("continua legível, com os botões, e o erro aparece", async ({
+      page,
+      pageErrors,
+    }) => {
+      const failure = "falha-no-navegador";
+      // Em dev a mensagem traz também a pilha de componentes.
+      const errors = () => pageErrors.map((message) => message.split("\n")[0]);
+      const readable = async () => {
+        await expect(page.locator("article")).toContainText(
+          lang === "pt" ? "continua legível" : "stays readable",
+        );
+        await expect(page.locator("article .do-servidor")).toBeVisible();
+        await oneButtonPerBlock(page);
+        const block = page.locator("article pre").first();
+        expect(await copy(page, block, lang)).toBe("const ok = true;");
+        await expect(page.locator("[data-hydrated]")).toHaveCount(0);
+      };
+      await page.goto(`/${lang}/blog/05-quebra/`);
+      await expect.poll(errors).toEqual([failure]);
+      await readable();
+      // Um segundo script também falha, sem deixar botões mortos.
+      await secondScript(page);
+      await page.evaluate(() =>
+        document.dispatchEvent(new Event("astro:page-load")),
+      );
+      await expect.poll(errors).toEqual([failure, failure]);
+      await readable();
+      pageErrors.length = 0;
     });
   });
 }

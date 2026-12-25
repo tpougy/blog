@@ -1,0 +1,19 @@
+---
+title: "Quebra"
+description: "PT Falha só no navegador"
+date: "Mar 19 2024"
+lang: "pt"
+draft: true
+---
+
+<script lang="ts">
+  import Quebra from "./Quebra.svelte";
+</script>
+
+PT Este texto continua legível.
+
+<Quebra />
+
+```ts title="ok.ts"
+const ok = true;
+```

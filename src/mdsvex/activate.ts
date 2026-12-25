@@ -1,5 +1,5 @@
 import type { Component } from "svelte";
-import { addCopyButtons } from "./copyCode.ts";
+import { addCopyButtons, removeCopyButtons } from "./copyCode.ts";
 
 // Não-eager: o código de um post só é baixado na página dele.
 const posts = import.meta.glob<{ default: Component }>(
@@ -33,9 +33,23 @@ export async function activatePost() {
       throw error;
     },
   );
-  // O leitor pode ter saído da página enquanto o código baixava.
-  if (!target.isConnected) return;
-  const app = hydrate(post.default, { target });
+  // O leitor pode ter saído da página enquanto o código baixava. E numa aba
+  // aberta durante um deploy há dois scripts, o velho e o novo, cada um com o seu
+  // `claimed`: quem chega depois encontra o post já hidratado.
+  if (!target.isConnected || "hydrated" in target.dataset) return;
+  // Se o post lança no navegador, o Svelte esvazia o alvo para montar de novo e
+  // lança outra vez: o HTML do build volta, e o erro continua no console.
+  const built = target.innerHTML;
+  let app: ReturnType<typeof hydrate>;
+  try {
+    app = hydrate(post.default, { target });
+  } catch (error) {
+    target.innerHTML = built;
+    // Botões postos por outro script voltariam como HTML, sem funcionar.
+    removeCopyButtons(target);
+    addCopyButtons(target);
+    throw error;
+  }
   target.dataset.hydrated = "";
   addCopyButtons(target);
   // Um bloco de código pode surgir depois, dentro de um {#if}, por exemplo.

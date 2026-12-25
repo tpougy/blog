@@ -49,3 +49,11 @@ export function addCopyButtons(root: ParentNode): void {
     block.append(...copyButton(block));
   }
 }
+
+export function removeCopyButtons(root: ParentNode): void {
+  for (const added of root.querySelectorAll(
+    "pre > .copy-code, pre > .copy-code + span",
+  )) {
+    added.remove();
+  }
+}
