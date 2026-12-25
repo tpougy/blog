@@ -44,6 +44,18 @@ if [[ -z $(find content/posts -name article.svx -print -quit 2>/dev/null) ]]; th
   exit 1
 fi
 
+# Um post só com article.md (formato antigo) sumiria do site sem aviso. Ao lado
+# de um article.svx, como durante a troca, ele é ignorado.
+forgotten="$(find content/posts -name article.md |
+  while IFS= read -r file; do
+    if [[ ! -f ${file%.md}.svx ]]; then echo "  ${file%/*}: tem article.md e não tem article.svx"; fi
+  done)"
+if [[ -n $forgotten ]]; then
+  echo "Posts que não seriam publicados (o post precisa se chamar article.svx):" >&2
+  echo "$forgotten" >&2
+  exit 1
+fi
+
 if [[ -f content/package.json ]]; then
   if [[ ! -f content/bun.lock ]]; then
     echo 'content/package.json exige bun.lock; rode "bun install" no blog-content e faça commit do bun.lock' >&2

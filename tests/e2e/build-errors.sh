@@ -49,6 +49,12 @@ done
 expect_failure "nenhum article.svx" "os posts precisam se chamar article.svx" \
   CONTENT_SOURCE="$dir"
 
+# Uma pasta que ficou no formato antigo sumiria do site sem aviso.
+dir="$(fixtures)"
+mv "$dir/posts/pt/02-texto/article.svx" "$dir/posts/pt/02-texto/article.md"
+expect_failure "article.md sem article.svx" "posts/pt/02-texto: tem article.md" \
+  CONTENT_SOURCE="$dir"
+
 dir="$(fixtures)"
 echo '{ "private": true }' >"$dir/package.json"
 rm "$dir/bun.lock"
@@ -129,5 +135,16 @@ echo 'export { default as img } from "../components/Imagem.svelte";' \
   >>"$dir/mdsvex/elements.js"
 expect_failure "img do conteúdo ganha do img do blog" "img-do-conteudo" \
   CONTENT_SOURCE="$dir"
+
+# Na troca, article.md e article.svx convivem na mesma pasta: o build passa.
+dir="$(fixtures)"
+cp "$dir/$post" "$dir/${post%.svx}.md"
+if CONTENT_SOURCE="$dir" bash build.sh >"$scratch/build.log" 2>&1; then
+  echo "ok    article.md ao lado de article.svx constrói"
+else
+  echo "FALHA article.md ao lado de article.svx"
+  tail -n 30 "$scratch/build.log"
+  failures=$((failures + 1))
+fi
 
 exit $((failures > 0))
