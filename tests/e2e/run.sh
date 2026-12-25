@@ -41,3 +41,6 @@ fi
 
 bunx playwright test posts.spec.ts site.spec.ts
 E2E_SERVER=dev bunx playwright test posts.spec.ts
+# Escreve no content/: depois dos outros, com um servidor só dele.
+E2E_SERVER=dev E2E_SERVER_LOG="$scratch/dev.log" \
+  bunx playwright test dev.spec.ts
