@@ -1,30 +1,5 @@
-import { expect, test as base, type Page } from "@playwright/test";
-
-const test = base.extend<{ pageErrors: string[] }>({
-  // Bloqueia tudo que é externo; só o Cusdis responde, com uma lista vazia.
-  context: async ({ context }, use) => {
-    await context.route(
-      (url) => url.hostname !== "localhost",
-      (route) => route.abort(),
-    );
-    await context.route("https://cusdis.com/**", (route) =>
-      route.fulfill({
-        json: { data: { data: [], pageCount: 0 } },
-        headers: { "access-control-allow-origin": "*" },
-      }),
-    );
-    await use(context);
-  },
-  pageErrors: [
-    async ({ page }, use) => {
-      const errors: string[] = [];
-      page.on("pageerror", (error) => errors.push(error.message));
-      await use(errors);
-      expect(errors).toEqual([]);
-    },
-    { auto: true },
-  ],
-});
+import type { Page } from "@playwright/test";
+import { expect, test } from "./test";
 
 const root = (page: Page) => page.locator("html");
 

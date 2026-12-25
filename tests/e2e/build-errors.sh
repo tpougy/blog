@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Cada caso estraga uma cópia dos fixtures e exige que o build.sh falhe citando
+# o problema.
+set -euo pipefail
+
+cd "$(dirname "$0")/../.."
+source tests/e2e/content-guard.sh
+
+failures=0
+post="posts/pt/02-texto/article.svx"
+
+# Copia os fixtures para uma pasta nova e imprime o caminho dela.
+fixtures() {
+  local dir
+  dir="$(mktemp -d "$scratch/XXXXXX")"
+  cp -R tests/fixtures/content/. "$dir"
+  echo "$dir"
+}
+
+# expect_failure <nome> <texto esperado> [VAR=valor...]
+expect_failure() {
+  local name="$1" text="$2" status=0 log="$scratch/build.log"
+  shift 2
+  env "$@" bash build.sh >"$log" 2>&1 || status=$?
+  if ((status != 0)) && grep -qF -- "$text" "$log" &&
+    ! grep -qF "Build complete." "$log"; then
+    echo "ok    $name (exit $status): $(grep -m1 -F -- "$text" "$log")"
+  else
+    echo "FALHA $name (exit $status), esperava \"$text\""
+    tail -n 30 "$log"
+    failures=$((failures + 1))
+  fi
+}
+
+expect_failure "branch inexistente" "nao-existe" CONTENT_REF=nao-existe
+
+expect_failure "CONTENT_SOURCE inexistente" "CONTENT_SOURCE não existe" \
+  CONTENT_SOURCE=pasta-que-nao-existe
+
+dir="$(fixtures)"
+echo '{ "private": true }' >"$dir/package.json"
+expect_failure "package.json sem lock" "bun.lock" CONTENT_SOURCE="$dir"
+
+dir="$(fixtures)"
+rm "$dir/posts/pt/02-texto/assets/chart.png"
+expect_failure "imagem inexistente" "article.svx" CONTENT_SOURCE="$dir"
+
+dir="$(fixtures)"
+sed -i '/^title:/d' "$dir/$post"
+expect_failure "frontmatter sem title" "title" CONTENT_SOURCE="$dir"
+
+dir="$(fixtures)"
+printf '\n{#if true}\n\nsem fechar\n' >>"$dir/$post"
+expect_failure "bloco {#if} aberto" "article.svx" CONTENT_SOURCE="$dir"
+
+exit $((failures > 0))

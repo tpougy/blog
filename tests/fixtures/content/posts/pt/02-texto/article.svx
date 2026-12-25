@@ -1,0 +1,37 @@
+---
+title: "Texto"
+description: "PT Plain text post written in mdsvex."
+date: "Mar 23 2024"
+lang: "pt"
+---
+
+PT Text with *negrito* and _itálico_, plus quokkapt.
+
+Braces: \{1, 2\}
+
+{#if true}
+
+Bloco fechado.
+
+{/if}
+
+<span class="underline underline-offset-[7px]">tailwind</span>
+
+| Column A | Column B |
+| --- | --- |
+| cell one | cell two |
+
+A sentence with a footnote.[^1]
+
+```ts title="juros.ts" {1}
+const obj = { a: 1 };
+const outro = 2;
+```
+
+![Chart](./assets/chart.png)
+
+![Wide](./assets/wide.png)
+
+![Pair](/images/pair.light.png)
+
+[^1]: Footnote text.

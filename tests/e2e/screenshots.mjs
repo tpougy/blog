@@ -6,6 +6,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
 import sharp from "sharp";
+import { blockExternal } from "./block-external.mjs";
 
 const [outDir, refDir] = process.argv.slice(2);
 if (!outDir) {
@@ -68,16 +69,7 @@ try {
         viewport: { width, height: 800 },
         colorScheme: theme,
       });
-      await context.route(
-        (url) => url.hostname !== "localhost",
-        (route) => route.abort(),
-      );
-      await context.route("https://cusdis.com/**", (route) =>
-        route.fulfill({
-          json: { data: { data: [], pageCount: 0 } },
-          headers: { "access-control-allow-origin": "*" },
-        }),
-      );
+      await blockExternal(context);
       const page = await context.newPage();
       for (const lang of ["pt", "en"]) {
         for (const path of paths) {

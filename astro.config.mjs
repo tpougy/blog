@@ -9,6 +9,7 @@ import { pluginLineNumbers } from "@expressive-code/plugin-line-numbers";
 import pagefind from "astro-pagefind";
 import { pluginCodeOutput } from "@fujocoded/expressive-code-output";
 import react from "@astrojs/react";
+import mdsvexPosts from "./src/mdsvex/integration.ts";
 import rehypeThemeImages from "./src/plugins/rehype-theme-images.ts";
 export default defineConfig({
   site: process.env.SITE_URL ?? "https://blog.tpou.gy",
@@ -27,7 +28,8 @@ export default defineConfig({
     pluginLineNumbers(),
     mdx(),
     sitemap(),
-    svelte(),
+    svelte({ extensions: [".svelte", ".svx"] }),
+    mdsvexPosts(),
     icon({
       include: {
         lineMd: ["search", "github"],

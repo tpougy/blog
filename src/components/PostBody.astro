@@ -1,0 +1,26 @@
+---
+import type { Component } from "svelte";
+import { render } from "svelte/server";
+
+interface Props {
+  // Id da entrada na coleção "posts": pt/01-slug/article.
+  id: string;
+  body: string;
+}
+
+const posts = import.meta.glob<{ default: Component }>(
+  "/content/posts/**/article.svx",
+  { eager: true },
+);
+
+const { id } = Astro.props;
+const post = posts[`/content/posts/${id}.svx`];
+if (!post) {
+  // O id é o caminho em minúsculas e sem caracteres especiais (ou o `slug`).
+  throw new Error(
+    `content/posts/${id}.svx não existe: a pasta do post deve ter só letras minúsculas, números e hífens`,
+  );
+}
+---
+
+<Fragment set:html={render(post.default).body} />

@@ -2,3 +2,5 @@
 dist/
 node_modules/
 public/
+/content/
+content.e2e-backup/

@@ -1,15 +1,51 @@
 #!/usr/bin/env bash
+# Traz o conteúdo para content/ e gera o site em dist/.
+#   CONTENT_REF     branch do blog-content (padrão: main)
+#   CONTENT_SOURCE  pasta local copiada no lugar do clone (usada nos testes)
+# Um comando por linha: numa cadeia com && o `set -e` não interrompe o script.
 set -euo pipefail
 
 CONTENT_REPO="https://github.com/tpougy/blog-content.git"
-CONTENT_DIR="$(dirname "$0")/content"
+CONTENT_REF="${CONTENT_REF:-main}"
+CONTENT_SOURCE="${CONTENT_SOURCE:-}"
 
-echo "Cloning blog-content..."
-rm -rf "$CONTENT_DIR"
-git clone --depth=1 "$CONTENT_REPO" "$CONTENT_DIR"
+# O caminho relativo vale a partir de onde o script foi chamado.
+if [[ -n $CONTENT_SOURCE ]]; then
+  if [[ ! -d $CONTENT_SOURCE ]]; then
+    echo "CONTENT_SOURCE não existe ou não é uma pasta: $CONTENT_SOURCE" >&2
+    exit 1
+  fi
+  CONTENT_SOURCE="$(cd "$CONTENT_SOURCE" && pwd -P)"
+fi
+
+cd "$(dirname "$0")"
+
+if [[ -n $CONTENT_SOURCE ]]; then
+  # Apagar content/ abaixo apagaria a própria origem.
+  if [[ ! -L content && "$CONTENT_SOURCE/" == "$(pwd -P)/content/"* ]]; then
+    echo "CONTENT_SOURCE não pode ser o próprio content/" >&2
+    exit 1
+  fi
+  echo "Copying content from $CONTENT_SOURCE..."
+  rm -rf content
+  cp -R "$CONTENT_SOURCE" content
+else
+  echo "Cloning blog-content ($CONTENT_REF)..."
+  rm -rf content
+  git clone --depth=1 --branch "$CONTENT_REF" "$CONTENT_REPO" content
+fi
+
+if [[ -f content/package.json ]]; then
+  if [[ ! -f content/bun.lock ]]; then
+    echo 'content/package.json exige bun.lock; rode "bun install" no blog-content e faça commit do bun.lock' >&2
+    exit 1
+  fi
+  (cd content && bun install --frozen-lockfile)
+fi
 
 echo "Building..."
-cd "$(dirname "$0")"
-bun astro sync && bun astro build && bun pagefind --site dist
+bun astro sync
+bun astro build
+bun pagefind --site dist
 
 echo "Build complete."
