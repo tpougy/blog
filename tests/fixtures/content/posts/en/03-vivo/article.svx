@@ -12,6 +12,8 @@ lang: "en"
   const total = $derived(Math.round(1000 * (1 + taxa / 100) ** 12));
 </script>
 
+::toc[On this page]
+
 ## Interest
 
 At a rate of *{taxa}%*, a thousand becomes <output class="total">{total}</output>.
@@ -35,3 +37,9 @@ const obj = { a: 1 };
 <Caixa bind:valor={taxa} />
 
 [Link](https://example.com)
+
+<!-- segredo -->
+
+:::nota[Oi]
+*Bold* note text, taxa {taxa}.
+:::

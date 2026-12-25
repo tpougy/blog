@@ -49,3 +49,9 @@ const outro = 2;
 ![Pair](/images/pair.light.png)
 
 [^1]: Footnote text.
+
+> Citação do post.
+
+:::nota[Oi]
+A note without script.
+:::

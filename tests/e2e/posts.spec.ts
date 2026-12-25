@@ -3,6 +3,9 @@ import type { Page } from "@playwright/test";
 import { blockExternal } from "./block-external.mjs";
 import { expect, test } from "./test";
 
+// Conteúdo sem componentes, plugins nem dependências (run.sh minimo).
+const minimal = process.env.E2E_CONTENT === "minimo";
+
 // Avisos do Svelte (hidratação que não bate, por exemplo) e erros no console.
 // Recursos externos são bloqueados nos testes, e o navegador reclama deles.
 function consoleProblems(page: Page) {
@@ -73,6 +76,30 @@ for (const lang of ["en", "pt"] as const) {
       await expect(page.locator(".caixa")).toHaveCSS("border-top-width", "4px");
       await hydrated(page);
       await interact(page, expensive);
+      expect(problems).toEqual([]);
+    });
+
+    test("o conteúdo traz plugins e blocos", async ({ page }) => {
+      const problems = consoleProblems(page);
+      const response = await page.goto(live);
+      // O comentário do post é tirado por um plugin do próprio conteúdo.
+      expect(await response!.text()).not.toContain("segredo");
+      await hydrated(page);
+      // ::toc vem de um plugin do npm, declarado só no package.json do conteúdo.
+      const heading = lang === "pt" ? "juros" : "interest";
+      await expect(
+        page.locator(`article nav.toc a[href="#${heading}"]`),
+      ).toBeVisible();
+      await expect(page.locator(`article h2#${heading}`)).toBeVisible();
+      // :::nota é um componente do conteúdo.
+      const note = page.locator("article .nota");
+      await expect(note).toHaveCSS("border-top-color", "rgb(9, 9, 9)");
+      await expect(note.locator(".fecha")).toHaveText("Oi");
+      await expect(note).toContainText("taxa 5");
+      await page.locator(".taxa").fill("9");
+      await expect(note).toContainText("taxa 9");
+      await note.locator(".fecha").click();
+      await expect(note).not.toContainText("taxa 9");
       expect(problems).toEqual([]);
     });
 
@@ -211,6 +238,29 @@ for (const lang of ["en", "pt"] as const) {
         "7px",
       );
       await expect(page.locator("[data-live]")).toHaveCount(0);
+    });
+
+    test("os blocos e elementos do conteúdo valem sem <script>", async ({
+      page,
+    }) => {
+      test.skip(minimal, "o conteúdo mínimo não tem a pasta mdsvex/");
+      const problems = consoleProblems(page);
+      await page.goto(post);
+      await expect(page.locator("article .nota")).toContainText(
+        lang === "pt" ? "Nota sem script." : "A note without script.",
+      );
+      // O blockquote do conteúdo entra no lugar do HTML puro; as imagens
+      // continuam com o componente do blog (testes abaixo).
+      await expect(page.locator("article blockquote")).toHaveClass("citacao");
+      expect(problems).toEqual([]);
+    });
+
+    test("sem a pasta mdsvex/ o elemento é o HTML puro", async ({ page }) => {
+      test.skip(!minimal, "só no conteúdo mínimo");
+      await page.goto(post);
+      await expect(page.locator("article blockquote")).not.toHaveClass(
+        "citacao",
+      );
     });
 
     test("a imagem relativa é otimizada e carrega", async ({ page }) => {

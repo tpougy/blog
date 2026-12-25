@@ -12,6 +12,8 @@ lang: "pt"
   const total = $derived(Math.round(1000 * (1 + taxa / 100) ** 12));
 </script>
 
+::toc[Neste post]
+
 ## Juros
 
 Com taxa de *{taxa}%*, mil reais viram <output class="total">{total}</output>.
@@ -35,3 +37,9 @@ const obj = { a: 1 };
 <Caixa bind:valor={taxa} />
 
 [Link](https://example.com)
+
+<!-- segredo -->
+
+:::nota[Oi]
+Texto *forte* da nota, taxa {taxa}.
+:::

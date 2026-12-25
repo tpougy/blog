@@ -4,7 +4,8 @@ import type { AstroIntegration } from "astro";
 import { fileURLToPath } from "node:url";
 import { mdsvex } from "mdsvex";
 import closedBlocks from "./closed-blocks.ts";
-import { sveltePackages } from "./contentPackages.ts";
+import { loadContentConfig } from "./contentConfig.ts";
+import { resolveFromContent, sveltePackages } from "./contentPackages.ts";
 
 // Posts em .svx: o frontmatter vai para a coleção e o corpo é compilado pelo
 // mdsvex como um componente Svelte (ver PostBody.astro).
@@ -34,6 +35,7 @@ export default function mdsvexPosts(): AstroIntegration {
           },
         });
         const content = fileURLToPath(new URL("content/", options.config.root));
+        const { plugins, components } = loadContentConfig(options.config.root);
         options.updateConfig({
           vite: {
             resolve: {
@@ -48,12 +50,15 @@ export default function mdsvexPosts(): AstroIntegration {
             },
             plugins: [
               closedBlocks(),
+              resolveFromContent(content),
               enhancedImages(),
               mdsvex({
                 extensions: [".svx"],
                 heading_ids: true,
                 highlight: { line_numbers: true },
-                components: ["./src/mdsvex/elements.js"],
+                plugins,
+                // Em conflito de elemento vale o último: o do conteúdo.
+                components: ["./src/mdsvex/elements.js", ...components],
               }),
             ],
           },

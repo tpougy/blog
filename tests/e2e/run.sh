@@ -2,11 +2,12 @@
 # Build dos fixtures e testes contra preview e dev.
 #   clone: o build.sh copia os fixtures para content/, como faz com o clone
 #   link:  content/ é um link para uma pasta fora do projeto, como no dia a dia
+#   minimo: como o clone, com um conteúdo só de texto, sem os opcionais
 set -euo pipefail
 
 mode="${1:-}"
-if [[ $mode != clone && $mode != link ]]; then
-  echo "uso: run.sh <clone|link>" >&2
+if [[ $mode != clone && $mode != link && $mode != minimo ]]; then
+  echo "uso: run.sh <clone|link|minimo>" >&2
   exit 2
 fi
 cd "$(dirname "$0")/../.."
@@ -15,6 +16,18 @@ install_fixture_images
 
 if [[ $mode == clone ]]; then
   CONTENT_SOURCE=tests/fixtures/content bash build.sh
+elif [[ $mode == minimo ]]; then
+  cp -R tests/fixtures/content "$scratch/content"
+  rm -r "$scratch"/content/{components,mdsvex,package.json,bun.lock}
+  rm -r "$scratch"/content/posts/*/03-vivo
+  # O bloco :::nota sai do post de texto, que não pode depender do resto.
+  sed -i '/^:::nota/,/^:::$/d' "$scratch"/content/posts/*/02-texto/article.svx
+  CONTENT_SOURCE="$scratch/content" bash build.sh
+  export E2E_CONTENT=minimo
+  # Só os testes do post de texto.
+  bunx playwright test posts.spec.ts -g "post .svx de texto"
+  E2E_SERVER=dev bunx playwright test posts.spec.ts -g "post .svx de texto"
+  exit
 else
   # Uma cópia, para nada escrever nos fixtures através do link.
   cp -R tests/fixtures/content "$scratch/content"

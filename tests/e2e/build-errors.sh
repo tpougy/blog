@@ -94,4 +94,35 @@ printf '\n{#if true}\n\n{#each [1] as n}\n\n{n}\n\n{/if}\n\ntexto\n' >>"$dir/$po
 expect_failure "{#each} aberto dentro de {#if}" \
   "$post:$line: bloco {#each} sem {/each}" CONTENT_SOURCE="$dir"
 
+dir="$(fixtures)"
+echo 'throw new Error("falha-plugin");' >"$dir/mdsvex/plugins.js"
+expect_failure "plugins.js que lança" \
+  "content/mdsvex/plugins.js não pôde ser carregado: falha-plugin" \
+  CONTENT_SOURCE="$dir"
+
+dir="$(fixtures)"
+echo 'await null; export default [];' >"$dir/mdsvex/plugins.js"
+expect_failure "plugins.js com await solto" \
+  "content/mdsvex/plugins.js não pôde ser carregado" CONTENT_SOURCE="$dir"
+
+# Um plugin que quebra ao ler um post.
+dir="$(fixtures)"
+sed -i 's/node\.remove()/{ throw new Error("falha-no-post"); }/' \
+  "$dir/mdsvex/sem-comentario.js"
+expect_failure "plugin que lança num post" "falha-no-post" CONTENT_SOURCE="$dir"
+
+dir="$(fixtures)"
+printf '\n:::inexistente\nx\n:::\n' >>"$dir/$post"
+expect_failure "bloco ::: que não existe" "inexistente" CONTENT_SOURCE="$dir"
+
+# Em conflito de elemento vale o do conteúdo: o img dele, no lugar do img do
+# blog, é o que o build tenta desenhar.
+dir="$(fixtures)"
+echo '<script>throw new Error("img-do-conteudo");</script>' \
+  >"$dir/components/Imagem.svelte"
+echo 'export { default as img } from "../components/Imagem.svelte";' \
+  >>"$dir/mdsvex/elements.js"
+expect_failure "img do conteúdo ganha do img do blog" "img-do-conteudo" \
+  CONTENT_SOURCE="$dir"
+
 exit $((failures > 0))
