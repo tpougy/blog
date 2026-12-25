@@ -64,8 +64,8 @@ export default function mdsvexPosts(): AstroIntegration {
           },
         });
       },
-      // Em dev, o import.meta.glob do PostBody fica desatualizado quando um post
-      // é criado ou apagado.
+      // Em dev, os import.meta.glob dos posts (PostBody.astro e activate.ts) não
+      // enxergam um post criado com o servidor aberto.
       "astro:server:setup": ({ server }) => {
         const refresh = (file: string) => {
           if (!file.endsWith(".svx")) return;
@@ -73,7 +73,7 @@ export default function mdsvexPosts(): AstroIntegration {
             environment.moduleGraph.invalidateAll();
           }
         };
-        server.watcher.on("add", refresh).on("unlink", refresh);
+        server.watcher.on("add", refresh);
       },
     },
   };

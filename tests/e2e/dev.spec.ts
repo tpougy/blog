@@ -26,8 +26,8 @@ const BOX = "components/Caixa.svelte";
 const BAR = "posts/pt/03-vivo/Barra.svelte";
 const NEW = "posts/pt/04-novo";
 
-// Criar ou apagar um post faz o servidor recompilar tudo: o primeiro pedido
-// depois disso pode levar alguns segundos.
+// Criar um post faz o servidor recompilar tudo: o primeiro pedido depois disso
+// pode levar alguns segundos.
 const rebuilt = { timeout: 15_000 };
 
 type Save = (path: string, contents: string) => void;
@@ -74,7 +74,7 @@ test.afterEach(async ({ request }) => {
     .poll(() => html(request, "/pt/blog/03-vivo/"))
     .toMatch(/(?=[^]*>mais<)(?=[^]*menos )/);
   await expect
-    .poll(() => html(request, "/pt/blog/04-novo/"), rebuilt)
+    .poll(() => html(request, "/pt/blog/04-novo/"))
     .toBe("status 404");
 });
 
@@ -142,10 +142,11 @@ lang: "pt"
   // Apagado com o autor já fora da página dele.
   await page.goto("/pt/blog/");
   rmSync(file(NEW), { recursive: true });
-  await expect.poll(() => html(request, url), rebuilt).toBe("status 404");
-  await expect
-    .poll(() => html(request, "/pt/blog/"), rebuilt)
-    .not.toContain(link);
+  await expect.poll(() => html(request, url)).toBe("status 404");
+  await expect.poll(() => html(request, "/pt/blog/")).not.toContain(link);
+  // Os outros posts seguem abrindo, inclusive no navegador.
+  await page.goto("/pt/blog/03-vivo/");
+  await hydrated(page);
 });
 
 for (const [path, selector, from, to] of [
@@ -170,10 +171,11 @@ for (const [path, selector, from, to] of [
   });
 }
 
-// Uma chave sem fechar. Em dev o erro vale para todos os posts até a correção.
-test("um erro de sintaxe aparece no terminal e, corrigido, a página volta", async ({
+// Uma chave sem fechar.
+test("um erro de sintaxe aparece no terminal, não derruba os outros posts e, corrigido, a página volta", async ({
   page,
   pageErrors,
+  request,
 }) => {
   await open(page, "/pt/blog/02-texto/");
   const before = readFileSync(log, "utf8").length;
@@ -182,6 +184,25 @@ test("um erro de sintaxe aparece no terminal e, corrigido, a página volta", asy
     .poll(() => readFileSync(log, "utf8").slice(before))
     .toMatch(/posts\/pt\/02-texto\/article\.svx:\d+:\d+ Expected token/);
   await expect(page.locator("vite-error-overlay")).toBeAttached();
+  // Os outros posts abrem, no mesmo idioma e no outro, também os interativos.
+  for (const url of [
+    "/pt/blog/01-getting-started/",
+    "/pt/blog/03-vivo/",
+    "/en/blog/02-texto/",
+    "/en/blog/03-vivo/",
+  ]) {
+    await expect.poll(() => html(request, url), url).toContain("<article");
+  }
+  // Em outra aba, com o JavaScript funcionando. O Vite manda o aviso do erro a
+  // todas as abas, e ele pode cobrir a página: o clique é disparado direto.
+  const other = await page.context().newPage();
+  await other.goto("/pt/blog/03-vivo/");
+  await hydrated(other);
+  await other.locator(".mais").dispatchEvent("click");
+  await expect(other.locator("article .total")).toHaveText("2012");
+  await expect(other.locator(".barra")).toHaveCSS("height", "14px");
+  await expect(other.locator(".caixa")).toHaveCSS("color", "rgb(1, 2, 3)");
+  await other.close();
   edit(TEXT, "PT { Text with", "PT Texto corrigido com");
   await expect(page.locator("article")).toContainText("PT Texto corrigido com");
   // Com o post quebrado, a página aberta pode falhar ao baixar o código dele.

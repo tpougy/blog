@@ -66,6 +66,11 @@ dir="$(fixtures)"
 sed -i '/^title:/d' "$dir/$post"
 expect_failure "frontmatter sem title" "title: Required" CONTENT_SOURCE="$dir"
 
+# O mesmo erro que o dev.spec.ts usa.
+dir="$(fixtures)"
+sed -i 's/PT Text with/PT { Text with/' "$dir/$post"
+expect_failure "chave sem fechar" "$post" CONTENT_SOURCE="$dir"
+
 dir="$(fixtures)"
 line=$(($(wc -l <"$dir/$post") + 2))
 printf '\n{#if true}\n\nsem fechar\n' >>"$dir/$post"
