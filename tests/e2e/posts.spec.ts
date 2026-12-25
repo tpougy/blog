@@ -79,7 +79,7 @@ async function secondScript(page: Page) {
       const copy = await import(/* @vite-ignore */ path);
       document.addEventListener("astro:page-load", copy.activatePost);
     } else {
-      const script = 'script[src*="PostBody"]';
+      const script = "script[src*=PostBody]";
       const { src } = document.querySelector<HTMLScriptElement>(script)!;
       await import(/* @vite-ignore */ `${src}?copia`);
     }
