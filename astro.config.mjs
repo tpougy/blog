@@ -37,7 +37,11 @@ export default defineConfig({
       },
     }),
     react(),
-    pagefind(),
+    // O mesmo que o pagefind.yml faz para o `bun pagefind` do build.sh: sem
+    // isto, o índice gerado aqui sobraria no dist/ com os números de linha.
+    pagefind({
+      indexConfig: { excludeSelectors: ["pre.twinkleplop .ln"] },
+    }),
   ],
   vite: {
     plugins: [],
