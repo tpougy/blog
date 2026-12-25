@@ -8,10 +8,18 @@ if [[ -e $backup || -L $backup ]]; then
 fi
 scratch="$(mktemp -d)"
 installed=()
+had_content=0
+if [[ -e content || -L content ]]; then had_content=1; fi
 
+# content/ só é apagado quando não é o original: ou o original está no backup, ou
+# não havia nenhum. Se o mv falhar ou for interrompido, ele fica onde está.
 restore_content() {
-  rm -rf content
-  if [[ -e $backup || -L $backup ]]; then mv "$backup" content; fi
+  if [[ -e $backup || -L $backup ]]; then
+    rm -rf content
+    mv "$backup" content
+  elif ((!had_content)); then
+    rm -rf content
+  fi
   if ((${#installed[@]})); then rm -f "${installed[@]}"; fi
   rm -rf "$scratch"
 }
@@ -19,7 +27,7 @@ trap restore_content EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-if [[ -e content || -L content ]]; then mv content "$backup"; fi
+if ((had_content)); then mv content "$backup"; fi
 
 # Copia os arquivos de tests/fixtures/public para public/ só durante o teste.
 install_fixture_images() {

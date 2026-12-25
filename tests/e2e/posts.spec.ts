@@ -13,6 +13,7 @@ for (const lang of ["en", "pt"] as const) {
       await expect(article.locator("em").first()).toHaveText("itálico");
       await expect(article).toContainText("{1, 2}");
       await expect(article).toContainText("Bloco fechado.");
+      await expect(article).toContainText("Um item.");
       await expect(article).toContainText(`${lang.toUpperCase()} Text with`);
       await expect(article.locator("td").first()).toHaveText("cell one");
       await expect(article.locator("sup a")).toHaveAttribute("href", /^#/);

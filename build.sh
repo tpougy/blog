@@ -21,9 +21,12 @@ fi
 cd "$(dirname "$0")"
 
 if [[ -n $CONTENT_SOURCE ]]; then
-  # Apagar content/ abaixo apagaria a própria origem.
-  if [[ ! -L content && "$CONTENT_SOURCE/" == "$(pwd -P)/content/"* ]]; then
-    echo "CONTENT_SOURCE não pode ser o próprio content/" >&2
+  # Apagar content/ abaixo apagaria uma origem de dentro dele, e uma pasta que o
+  # contém seria copiada para dentro de si mesma.
+  target="$(pwd -P)/content/"
+  if [[ $target == "${CONTENT_SOURCE%/}/"* ]] ||
+    [[ ! -L content && "$CONTENT_SOURCE/" == "$target"* ]]; then
+    echo "CONTENT_SOURCE não pode ser o content/ nem uma pasta que o contenha: $CONTENT_SOURCE" >&2
     exit 1
   fi
   echo "Copying content from $CONTENT_SOURCE..."
@@ -33,6 +36,12 @@ else
   echo "Cloning blog-content ($CONTENT_REF)..."
   rm -rf content
   git clone --depth=1 --branch "$CONTENT_REF" "$CONTENT_REPO" content
+fi
+
+# Sem posts o Astro só avisa e publicaria o blog vazio.
+if [[ -z $(find content/posts -name article.svx -print -quit 2>/dev/null) ]]; then
+  echo "Nenhum article.svx em $PWD/content/posts (conteúdo de ${CONTENT_SOURCE:-$CONTENT_REPO, branch $CONTENT_REF}): os posts precisam se chamar article.svx (posts/{en,pt}/NN-slug/article.svx)" >&2
+  exit 1
 fi
 
 if [[ -f content/package.json ]]; then

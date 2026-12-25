@@ -11,7 +11,21 @@ Braces: \{1, 2\}
 
 {#if true}
 
+{#if true}
+
 Bloco fechado.
+
+{:else}
+
+Outro ramo.
+
+{/if}
+
+- {#each ["item"] as item}
+
+  Um {item}.
+
+  {/each}
 
 {/if}
 

@@ -37,6 +37,18 @@ expect_failure "branch inexistente" "nao-existe" CONTENT_REF=nao-existe
 expect_failure "CONTENT_SOURCE inexistente" "CONTENT_SOURCE não existe" \
   CONTENT_SOURCE=pasta-que-nao-existe
 
+for ancestor in . ..; do
+  expect_failure "CONTENT_SOURCE=$ancestor" "nem uma pasta que o contenha" \
+    CONTENT_SOURCE="$ancestor"
+done
+
+dir="$(fixtures)"
+for article in "$dir"/posts/*/*/article.svx; do
+  mv "$article" "${article%.svx}.md"
+done
+expect_failure "nenhum article.svx" "os posts precisam se chamar article.svx" \
+  CONTENT_SOURCE="$dir"
+
 dir="$(fixtures)"
 echo '{ "private": true }' >"$dir/package.json"
 expect_failure "package.json sem lock" "bun.lock" CONTENT_SOURCE="$dir"
@@ -47,10 +59,26 @@ expect_failure "imagem inexistente" "article.svx" CONTENT_SOURCE="$dir"
 
 dir="$(fixtures)"
 sed -i '/^title:/d' "$dir/$post"
-expect_failure "frontmatter sem title" "title" CONTENT_SOURCE="$dir"
+expect_failure "frontmatter sem title" "title: Required" CONTENT_SOURCE="$dir"
 
 dir="$(fixtures)"
+line=$(($(wc -l <"$dir/$post") + 2))
 printf '\n{#if true}\n\nsem fechar\n' >>"$dir/$post"
-expect_failure "bloco {#if} aberto" "article.svx" CONTENT_SOURCE="$dir"
+expect_failure "bloco {#if} aberto" "$post:$line: bloco {#if} sem {/if}" \
+  CONTENT_SOURCE="$dir"
+
+# O único {/if} fecha o bloco de dentro; quem ficou aberto é o de fora.
+dir="$(fixtures)"
+line=$(($(wc -l <"$dir/$post") + 2))
+printf '\n{#if true}\n\n{#if true}\n\nx\n\n{/if}\n' >>"$dir/$post"
+expect_failure "{#if} aninhado sem o de fora" "$post:$line: bloco {#if} sem {/if}" \
+  CONTENT_SOURCE="$dir"
+
+# Aqui é o de dentro que ficou aberto: o erro aponta a linha dele.
+dir="$(fixtures)"
+line=$(($(wc -l <"$dir/$post") + 4))
+printf '\n{#if true}\n\n{#each [1] as n}\n\n{n}\n\n{/if}\n\ntexto\n' >>"$dir/$post"
+expect_failure "{#each} aberto dentro de {#if}" \
+  "$post:$line: bloco {#each} sem {/each}" CONTENT_SOURCE="$dir"
 
 exit $((failures > 0))
