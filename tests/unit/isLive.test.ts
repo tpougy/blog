@@ -11,6 +11,14 @@ test("um <script> de instância torna o post interativo", () => {
   );
 });
 
+// É o que o README do conteúdo manda pôr num post só com onclick.
+test("um <script> vazio basta", () => {
+  expect(isLive("<script></script>\n\n<button onclick={f}>x</button>")).toBe(
+    true,
+  );
+  expect(isLive("<button onclick={f}>x</button>")).toBe(false);
+});
+
 test("só <script module> não torna o post interativo", () => {
   expect(isLive("<script module>\nexport const a = 1;\n</script>")).toBe(false);
 });
