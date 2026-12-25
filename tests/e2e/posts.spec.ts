@@ -307,6 +307,16 @@ for (const lang of ["en", "pt"] as const) {
       );
     });
 
+    // É o que o new-post cria, ainda como rascunho.
+    test("um post sem corpo abre", async ({ page }) => {
+      const response = await page.goto(`/${lang}/blog/04-vazio/`);
+      expect(response?.status()).toBe(200);
+      await expect(page.locator(`[data-pagefind-meta="title"]`)).toHaveText(
+        "Vazio",
+      );
+      await expect(page.locator("article")).toHaveText("");
+    });
+
     test("um post só de texto não é hidratado", async ({ page }) => {
       await page.goto(`/${lang}/blog/01-getting-started/`);
       await expect(page.locator("article")).toContainText(

@@ -6,7 +6,11 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export function readingTime(html: string, lang: keyof typeof languages) {
+// Um arquivo sem corpo chega sem `body` na coleção.
+export function readingTime(
+  html: string | undefined = "",
+  lang: keyof typeof languages,
+) {
   const msg =
     lang == defaultLang
       ? ui.pt["content.reading_time"]
