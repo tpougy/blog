@@ -26,7 +26,15 @@ if (!posts[file]) {
   );
 }
 const post = await posts[file]();
-const html = render(post.default).body;
+const { head, body: html } = render(post.default);
+// Só o corpo vai para a página, e um <svelte:head> sumiria sem aviso. O que um
+// componente com css="injected" põe no <head> não conta: no post interativo, o
+// navegador o põe de novo.
+if (head.replace(/<style id="svelte-[^"]*">[\s\S]*?<\/style>/g, "")) {
+  throw new Error(
+    `content/posts/${id}.svx usa <svelte:head> (no post ou num componente dele), que o blog não publica: tire o bloco`,
+  );
+}
 ---
 
 {

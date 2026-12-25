@@ -116,6 +116,12 @@ echo 'await null; export default [];' >"$dir/mdsvex/plugins.js"
 expect_failure "plugins.js com await solto" \
   "content/mdsvex/plugins.js não pôde ser carregado" CONTENT_SOURCE="$dir"
 
+# Só o corpo do post vai para a página: o que fosse para o <head> sumiria.
+dir="$(fixtures)"
+printf '\n<svelte:head>\n  <title>sumiria</title>\n</svelte:head>\n' >>"$dir/$post"
+expect_failure "<svelte:head> num post" "$post usa <svelte:head>" \
+  CONTENT_SOURCE="$dir"
+
 # Um plugin que quebra ao ler um post.
 dir="$(fixtures)"
 sed -i 's/node\.attrs\["data-marca"\] = "conteudo";/throw new Error("falha-no-post");/' \
@@ -136,13 +142,19 @@ echo 'export { default as img } from "../components/Imagem.svelte";' \
 expect_failure "img do conteúdo ganha do img do blog" "img-do-conteudo" \
   CONTENT_SOURCE="$dir"
 
-# Na troca, article.md e article.svx convivem na mesma pasta: o build passa.
+# Dois casos que têm de construir. Na troca, article.md e article.svx convivem na
+# mesma pasta. E um componente com css="injected" põe o <style> no <head>, sem
+# que o post use <svelte:head>.
 dir="$(fixtures)"
 cp "$dir/$post" "$dir/${post%.svx}.md"
+printf '%s\n' '<svelte:options css="injected" />' '<p class="x">x</p>' \
+  '<style>.x { color: red; }</style>' >"$dir/components/Injetado.svelte"
+printf '%s\n' '' '<script>' '  import Injetado from "$components/Injetado.svelte";' \
+  '</script>' '' '<Injetado />' >>"$dir/$post"
 if CONTENT_SOURCE="$dir" bash build.sh >"$scratch/build.log" 2>&1; then
-  echo "ok    article.md ao lado de article.svx constrói"
+  echo "ok    article.md ao lado de article.svx e css injetado constroem"
 else
-  echo "FALHA article.md ao lado de article.svx"
+  echo "FALHA article.md ao lado de article.svx ou css injetado"
   tail -n 30 "$scratch/build.log"
   failures=$((failures + 1))
 fi
