@@ -2,8 +2,18 @@
 # caminho (pasta ou link, sem nunca escrever através dele) e o devolve na saída,
 # mesmo com erro ou Ctrl+C. $scratch é uma pasta temporária apagada no fim.
 backup="content.e2e-backup"
+backup_left="$backup já existe (execução interrompida?): devolva-o para content antes"
+# Uma execução de cada vez: o mkdir é atômico, e sem ele duas iniciadas juntas
+# passariam pela conferência do backup e uma apagaria o content/ da outra.
+lock="content.e2e-lock"
+if ! mkdir "$lock" 2>/dev/null; then
+  echo "$lock já existe: outra execução está em andamento. Se nenhuma estiver (foi morta com KILL), rode: rmdir $lock" >&2
+  if [[ -e $backup || -L $backup ]]; then echo "Depois disso: $backup_left" >&2; fi
+  exit 1
+fi
+trap 'rmdir "$lock"' EXIT
 if [[ -e $backup || -L $backup ]]; then
-  echo "$backup já existe (execução interrompida?): devolva-o para content antes" >&2
+  echo "$backup_left" >&2
   exit 1
 fi
 scratch="$(mktemp -d)"
@@ -22,6 +32,7 @@ restore_content() {
   fi
   if ((${#installed[@]})); then rm -f "${installed[@]}"; fi
   rm -rf "$scratch"
+  rmdir "$lock"
 }
 trap restore_content EXIT
 trap 'exit 130' INT
