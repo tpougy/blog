@@ -1,0 +1,145 @@
+import { expect, test as base, type Page } from "@playwright/test";
+
+const test = base.extend<{ pageErrors: string[] }>({
+  // Bloqueia tudo que é externo; só o Cusdis responde, com uma lista vazia.
+  context: async ({ context }, use) => {
+    await context.route(
+      (url) => url.hostname !== "localhost",
+      (route) => route.abort(),
+    );
+    await context.route("https://cusdis.com/**", (route) =>
+      route.fulfill({
+        json: { data: { data: [], pageCount: 0 } },
+        headers: { "access-control-allow-origin": "*" },
+      }),
+    );
+    await use(context);
+  },
+  pageErrors: [
+    async ({ page }, use) => {
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      await use(errors);
+      expect(errors).toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+
+const root = (page: Page) => page.locator("html");
+
+for (const lang of ["en", "pt"] as const) {
+  const other = lang === "en" ? "pt" : "en";
+  const post = `/${lang}/blog/01-getting-started/`;
+  const routes = [
+    `/${lang}/`,
+    `/${lang}/blog/`,
+    post,
+    `/${lang}/projects/`,
+    `/${lang}/projects/project-1/`,
+  ];
+
+  test.describe(lang, () => {
+    for (const route of routes) {
+      test(`${route} responde 200 no idioma certo`, async ({ page }) => {
+        const response = await page.goto(route);
+        expect(response?.status()).toBe(200);
+        await expect(page.locator("html")).toHaveAttribute("lang", lang);
+
+        const hrefs = await page
+          .locator(`a[href^="/"]`)
+          .evaluateAll((links) => links.map((a) => a.getAttribute("href")!));
+        // O único link para o outro idioma é o seletor do cabeçalho.
+        const picker = route.replace(`/${lang}/`, `/${other}/`);
+        expect(hrefs).toContain(picker);
+        const rest = hrefs.filter((href) => href !== picker);
+        expect(rest.length).toBeGreaterThan(0);
+        for (const href of rest) {
+          expect(href).toMatch(new RegExp(`^/${lang}(/|$)`));
+        }
+      });
+    }
+
+    test("o post traz o texto do próprio idioma", async ({ page }) => {
+      await page.goto(post);
+      const article = page.locator("article");
+      await expect(article).toContainText(
+        `${lang.toUpperCase()} The basic configuration`,
+      );
+      await expect(article).not.toContainText(
+        `${other.toUpperCase()} The basic configuration`,
+      );
+    });
+
+    test("a busca encontra o post", async ({ page }) => {
+      const ready = page.waitForResponse(/\/pagefind\/pagefind\..*\.pf_meta/);
+      await page.goto(`/${lang}/search/`);
+      await ready;
+      await page.locator(".search-container input").fill("configuration");
+      await expect(
+        page.locator(`.search-container a[href="${post}"]`),
+      ).toBeVisible();
+    });
+
+    test("a imagem Open Graph do post existe", async ({ request }) => {
+      const response = await request.get(
+        `/${lang}/open-graph/01-getting-started.png`,
+      );
+      expect(response.status()).toBe(200);
+      expect(response.headers()["content-type"]).toBe("image/png");
+    });
+
+    test("o tema escolhido sobrevive à navegação", async ({ page }) => {
+      await page.emulateMedia({ colorScheme: "light" });
+      await page.goto(`/${lang}/`);
+      await expect(root(page)).toHaveAttribute("data-theme", "light");
+      await page.getByRole("button", { name: "Dark theme" }).click();
+      await expect(root(page)).toHaveAttribute("data-theme", "dark");
+
+      // Conta as navegações do ClientRouter. A contagem se perde se a página
+      // for recarregada por inteiro.
+      await page.evaluate(() => {
+        const w = window as unknown as { loads: number };
+        w.loads = 0;
+        document.addEventListener("astro:page-load", () => w.loads++);
+      });
+      const expectDarkAt = async (path: string, loads: number) => {
+        await page.waitForFunction(
+          (n) => (window as unknown as { loads: number }).loads === n,
+          loads,
+        );
+        // O atributo sai quando a transição termina; navegar antes disso a
+        // aborta e gera erro na página.
+        await expect(root(page)).not.toHaveAttribute("data-astro-transition");
+        await expect(page).toHaveURL(path);
+        await expect(root(page)).toHaveAttribute("data-theme", "dark");
+      };
+
+      await page.locator(`header a[href="/${lang}/blog/"]`).click();
+      await expectDarkAt(`/${lang}/blog/`, 1);
+      await page.goBack();
+      await expectDarkAt(`/${lang}/`, 2);
+      await page.goForward();
+      await expectDarkAt(`/${lang}/blog/`, 3);
+
+      await page.getByRole("button", { name: "Light theme" }).click();
+      await expect(root(page)).toHaveAttribute("data-theme", "light");
+    });
+
+    test("os comentários aparecem no post", async ({ page }) => {
+      const listed = page.waitForResponse(/cusdis\.com\/api\/open\/comments/);
+      await page.goto(post);
+      await listed;
+      await expect(page.locator(`input[name="nickname"]`)).toBeVisible();
+      await expect(
+        page.locator(`footer a[href="https://cusdis.com"]`),
+      ).toBeVisible();
+    });
+  });
+}
+
+test("o RSS e o sitemap respondem", async ({ request }) => {
+  for (const path of ["/rss.xml", "/sitemap-index.xml"]) {
+    expect((await request.get(path)).status(), path).toBe(200);
+  }
+});

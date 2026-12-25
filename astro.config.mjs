@@ -1,7 +1,7 @@
 import { defineConfig } from "astro/config";
+import { unified } from "@astrojs/markdown-remark";
 import mdx from "@astrojs/mdx";
 import sitemap from "@astrojs/sitemap";
-import tailwind from "@astrojs/tailwind";
 import icon from "astro-icon";
 import svelte from "@astrojs/svelte";
 import { astroExpressiveCode } from "astro-expressive-code";
@@ -12,8 +12,11 @@ import react from "@astrojs/react";
 import rehypeThemeImages from "./src/plugins/rehype-theme-images.ts";
 export default defineConfig({
   site: process.env.SITE_URL ?? "https://blog.tpou.gy",
+  // O padrão do Astro 7 ("jsx") engole espaços entre elementos; `true` mantém
+  // o comportamento do Astro 5.
+  compressHTML: true,
   markdown: {
-    rehypePlugins: [rehypeThemeImages],
+    processor: unified({ rehypePlugins: [rehypeThemeImages] }),
   },
   integrations: [
     astroExpressiveCode({
@@ -24,7 +27,6 @@ export default defineConfig({
     pluginLineNumbers(),
     mdx(),
     sitemap(),
-    tailwind(),
     svelte(),
     icon({
       include: {
