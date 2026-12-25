@@ -42,6 +42,10 @@ const obj = { a: 1 };
 const outro = 2;
 ```
 
+```ts
+const longa = "uma linha que não cabe em 390 px: ela precisa rolar dentro do bloco, nunca a página inteira";
+```
+
 ![Chart](./assets/chart.png)
 
 ![Wide](./assets/wide.png)

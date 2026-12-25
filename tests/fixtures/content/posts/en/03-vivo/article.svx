@@ -26,6 +26,10 @@ At a rate of *{taxa}%*, a thousand becomes <output class="total">{total}</output
 
 This is _very_ expensive.
 
+```ts
+const caro = true;
+```
+
 {/if}
 
 ```ts title="juros.ts" {1}

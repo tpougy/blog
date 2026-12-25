@@ -26,6 +26,10 @@ Com taxa de *{taxa}%*, mil reais viram <output class="total">{total}</output>.
 
 Isso está _muito_ caro.
 
+```ts
+const caro = true;
+```
+
 {/if}
 
 ```ts title="juros.ts" {1}

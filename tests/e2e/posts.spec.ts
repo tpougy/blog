@@ -1,5 +1,5 @@
 // Precisa do conteúdo de tests/fixtures: rode com `bun run test:content`.
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { blockExternal } from "./block-external.mjs";
 import { expect, test } from "./test";
 
@@ -59,6 +59,36 @@ async function interact(page: Page, expensive: string) {
   await expect(counter).toHaveText("cliques: 1");
 }
 
+// Todo bloco de código tem o seu botão, e só um.
+async function oneButtonPerBlock(page: Page) {
+  const blocks = page.locator("article pre.twinkleplop");
+  await expect(blocks.first().locator("button.copy-code")).toBeVisible();
+  const count = await blocks.count();
+  await expect(page.locator("article button.copy-code")).toHaveCount(count);
+  await expect(
+    page.locator("article pre.twinkleplop:has(> button.copy-code)"),
+  ).toHaveCount(count);
+}
+
+const labels = {
+  en: { copy: "Copy code", copied: "Copied" },
+  pt: { copy: "Copiar código", copied: "Copiado" },
+};
+
+// Clica no botão do bloco e devolve o que foi para a área de transferência.
+async function copy(page: Page, block: Locator, lang: "en" | "pt") {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.evaluate(() => navigator.clipboard.writeText(""));
+  await block.getByRole("button", { name: labels[lang].copy }).click();
+  await expect(block.getByRole("status")).toHaveText(labels[lang].copied);
+  return page.evaluate(() => navigator.clipboard.readText());
+}
+
+// O bloco com título juros.ts.
+function juros(page: Page) {
+  return page.locator("article figure", { hasText: "juros.ts" }).locator("pre");
+}
+
 for (const lang of ["en", "pt"] as const) {
   const live = `/${lang}/blog/03-vivo/`;
   const expensive =
@@ -105,6 +135,26 @@ for (const lang of ["en", "pt"] as const) {
       expect(problems).toEqual([]);
     });
 
+    test("o código se copia, também o que surge num {#if}", async ({
+      page,
+    }) => {
+      const problems = consoleProblems(page);
+      await page.goto(live);
+      await hydrated(page);
+      await expect(page.locator("article figcaption")).toHaveText("juros.ts");
+      expect(await copy(page, juros(page), lang)).toBe("const obj = { a: 1 };");
+      const late = page.locator("article pre", { hasText: "const caro" });
+      for (let i = 0; i < 2; i++) {
+        await page.locator(".taxa").fill("9");
+        await oneButtonPerBlock(page);
+        expect(await copy(page, late, lang)).toBe("const caro = true;");
+        await page.locator(".taxa").fill("5");
+        await expect(late).toHaveCount(0);
+        await oneButtonPerBlock(page);
+      }
+      expect(problems).toEqual([]);
+    });
+
     test("continuam reagindo com as transições de página", async ({ page }) => {
       const problems = consoleProblems(page);
       await page.goto(`/${lang}/blog/`);
@@ -114,9 +164,20 @@ for (const lang of ["en", "pt"] as const) {
       await page.waitForURL(live);
       await hydrated(page);
       await interact(page, expensive);
+      await oneButtonPerBlock(page);
+      const left = await page.locator("article").elementHandle();
       await page.goBack();
       await page.waitForURL(`/${lang}/blog/`);
       await expect(page.locator(`a[href="${live}"]`)).toBeVisible();
+      // Quem saiu da página não é mais observado.
+      const added = await left!.evaluate(async (article) => {
+        const block = document.createElement("pre");
+        block.className = "twinkleplop";
+        article.querySelector("[data-live]")!.append(block);
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        return block.childElementCount;
+      });
+      expect(added).toBe(0);
       await page.goForward();
       await page.waitForURL(live);
       await hydrated(page);
@@ -138,6 +199,7 @@ for (const lang of ["en", "pt"] as const) {
       });
       await expect(page.locator("article .total")).toHaveText("2813");
       await expect(page.locator(".contador")).toHaveText("cliques: 1");
+      await oneButtonPerBlock(page);
       expect(problems).toEqual([]);
     });
 
@@ -211,6 +273,9 @@ for (const lang of ["en", "pt"] as const) {
       await page.goto(live);
       await expect(page.locator("article .total")).toHaveText("1796");
       await expect(page.locator(".contador")).toHaveText("cliques: 0");
+      // Sem script não há botão que não funcionaria.
+      await expect(page.locator("article pre.twinkleplop")).toHaveCount(1);
+      await expect(page.locator("button.copy-code")).toHaveCount(0);
       await context.close();
     });
   });
@@ -233,7 +298,7 @@ for (const lang of ["en", "pt"] as const) {
       await expect(article.locator("td").first()).toHaveText("cell one");
       await expect(article.locator("sup a")).toHaveAttribute("href", /^#/);
       await expect(article).toContainText("Footnote text.");
-      await expect(article.locator("pre")).toContainText(
+      await expect(article.locator("pre").first()).toContainText(
         "const obj = { a: 1 };",
       );
       await expect(article.getByText("tailwind")).toHaveCSS(
@@ -248,6 +313,92 @@ for (const lang of ["en", "pt"] as const) {
         "configuration of Nano",
       );
       await expect(page.locator("[data-live]")).toHaveCount(0);
+    });
+
+    test("o botão copia só o código", async ({ page }) => {
+      await page.goto(post);
+      await expect(
+        juros(page).locator("..").locator("figcaption"),
+      ).toBeVisible();
+      expect(await copy(page, juros(page), lang)).toBe(
+        "const obj = { a: 1 };\nconst outro = 2;",
+      );
+      // O aviso some e o botão volta ao normal.
+      await expect(juros(page).getByRole("status")).toHaveText("");
+    });
+
+    test("um post sem JavaScript próprio também copia", async ({ page }) => {
+      await page.goto(`/${lang}/blog/`);
+      // Pela navegação do Astro, sem recarregar a página.
+      await page.click(`a[href="/${lang}/blog/01-getting-started/"]`);
+      await page.waitForURL(`/${lang}/blog/01-getting-started/`);
+      await oneButtonPerBlock(page);
+      // Um bloco sem título, com uma linha em branco no meio.
+      const block = page.locator("article pre", { hasText: "const HOME" });
+      expect(await copy(page, block, lang)).toBe(`// src/consts.ts
+
+export const HOME: Metadata = {
+  TITLE: "Home",
+  DESCRIPTION: "Astro Nano is a minimal and lightweight blog and portfolio.",
+};`);
+      await expect(page.locator("[data-live]")).toHaveCount(0);
+    });
+
+    test("a cópia recusada não é anunciada", async ({ page }) => {
+      await page.addInitScript(() => {
+        navigator.clipboard.writeText = () => {
+          document.body.dataset.refused = "";
+          return Promise.reject(new DOMException("não", "NotAllowedError"));
+        };
+      });
+      await page.goto(post);
+      const button = juros(page).locator("button.copy-code");
+      await button.click();
+      await expect(page.locator("body[data-refused]")).toBeAttached();
+      await expect(juros(page).getByRole("status")).toHaveText("");
+      await expect(button).not.toHaveAttribute("data-copied");
+    });
+
+    test("o bloco tem números, destaque e cores dos dois temas", async ({
+      page,
+    }) => {
+      const block = juros(page);
+      const background = (locator: Locator) =>
+        locator.evaluate((el) => getComputedStyle(el).backgroundColor);
+      for (const [theme, color] of [
+        ["light", "rgb(255, 255, 255)"],
+        ["dark", "rgb(40, 42, 54)"],
+      ] as const) {
+        await page.emulateMedia({ colorScheme: theme });
+        await page.goto(post);
+        await expect(block).toHaveCSS("background-color", color);
+        await expect(block.locator(".ln").first()).toHaveCSS(
+          "user-select",
+          "none",
+        );
+        const marked = await background(block.locator(".l.highlight"));
+        expect(marked).not.toBe(
+          await background(block.locator(".l:not(.highlight)")),
+        );
+      }
+    });
+
+    test("em 390 px a linha longa rola dentro do bloco", async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 800 });
+      await page.goto(post);
+      const block = page.locator("article pre", { hasText: "const longa" });
+      const button = block.locator("button.copy-code");
+      const before = await button.boundingBox();
+      const scrolled = await block.locator("code").evaluate((code) => {
+        code.scrollLeft = 10_000;
+        return code.scrollLeft;
+      });
+      expect(scrolled).toBeGreaterThan(0);
+      // O botão não rola junto com o código.
+      expect(await button.boundingBox()).toEqual(before);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(390);
     });
 
     test("os blocos e elementos do conteúdo valem sem <script>", async ({
