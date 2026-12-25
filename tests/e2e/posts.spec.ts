@@ -33,6 +33,11 @@ function scripts(page: Page) {
   };
 }
 
+// Só depois de hidratado o post responde: o HTML do servidor é igual antes.
+async function hydrated(page: Page) {
+  await expect(page.locator("[data-live][data-hydrated]")).toBeVisible();
+}
+
 // Usa tudo que é interativo no post 03-vivo, a partir do estado inicial.
 async function interact(page: Page, expensive: string) {
   const total = page.locator("article .total");
@@ -66,7 +71,7 @@ for (const lang of ["en", "pt"] as const) {
       );
       await expect(page.locator(".caixa")).toHaveCSS("color", "rgb(1, 2, 3)");
       await expect(page.locator(".caixa")).toHaveCSS("border-top-width", "4px");
-      await page.waitForLoadState("networkidle");
+      await hydrated(page);
       await interact(page, expensive);
       expect(problems).toEqual([]);
     });
@@ -78,16 +83,68 @@ for (const lang of ["en", "pt"] as const) {
       await page.evaluate(() => Object.assign(window, { mesmaPagina: true }));
       await page.click(`a[href="${live}"]`);
       await page.waitForURL(live);
-      await page.waitForLoadState("networkidle");
+      await hydrated(page);
       await interact(page, expensive);
       await page.goBack();
       await page.waitForURL(`/${lang}/blog/`);
       await expect(page.locator(`a[href="${live}"]`)).toBeVisible();
       await page.goForward();
       await page.waitForURL(live);
-      await page.waitForLoadState("networkidle");
+      await hydrated(page);
       await interact(page, expensive);
       expect(await page.evaluate(() => "mesmaPagina" in window)).toBe(true);
+      expect(problems).toEqual([]);
+    });
+
+    test("um astro:page-load repetido mantém o estado", async ({ page }) => {
+      const problems = consoleProblems(page);
+      await page.goto(live);
+      await hydrated(page);
+      await interact(page, expensive);
+      // O roteador do Astro pode disparar o evento de novo na mesma página.
+      await page.evaluate(async () => {
+        document.dispatchEvent(new Event("astro:page-load"));
+        // Tempo para uma segunda hidratação, que não deve acontecer.
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      });
+      await expect(page.locator("article .total")).toHaveText("2813");
+      await expect(page.locator(".contador")).toHaveText("cliques: 1");
+      expect(problems).toEqual([]);
+    });
+
+    test("sair antes de o código chegar não hidrata a página deixada", async ({
+      page,
+    }) => {
+      const problems = consoleProblems(page);
+      // O código do post: em dev, o .svx; no build, um article.<hash>.js.
+      const chunk = /03-vivo\/article\.svx|\/_astro\/article\.[^/]+\.js/;
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await page.route(chunk, async (route) => {
+        await held;
+        await route.continue();
+      });
+      const link = page.locator(`a[href="${live}"]`);
+
+      await page.goto(`/${lang}/blog/`);
+      const requested = page.waitForRequest(chunk);
+      await link.click();
+      await page.waitForURL(live);
+      await requested;
+      const left = await page.locator("[data-live]").elementHandle();
+      await page.goBack();
+      await expect(link).toBeVisible();
+      await link.click();
+      await page.waitForURL(live);
+      await expect(page.locator("[data-live]")).toBeVisible();
+      release();
+
+      await hydrated(page);
+      expect(await left!.evaluate((el) => el.isConnected)).toBe(false);
+      expect(await left!.getAttribute("data-hydrated")).toBeNull();
+      const counter = page.locator(".contador");
+      await counter.click();
+      await expect(counter).toHaveText("cliques: 1");
       expect(problems).toEqual([]);
     });
 
@@ -100,6 +157,7 @@ for (const lang of ["en", "pt"] as const) {
       const liveTab = await context.newPage();
       const liveScripts = scripts(liveTab);
       await liveTab.goto(live);
+      await hydrated(liveTab);
       expect(await liveScripts()).toMatch(code);
 
       const textScripts = scripts(page);

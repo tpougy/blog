@@ -1,18 +1,19 @@
-// Cercas de código (inclusive em listas e citações); sem fechamento, a cerca vai
-// até o fim do texto.
-const FENCE =
-  /^[ \t>]*(`{3,}|~{3,}).*(?:\n(?![ \t>]*\1[`~]*[ \t]*$).*)*(?:\n.*)?/gm;
-// Código em linha, que não atravessa uma linha em branco.
-const INLINE_CODE = /(`+)(?:(?!\1|\n[ \t]*\n)[\s\S])+\1/g;
-const COMMENT = /<!--[\s\S]*?-->/g;
+import { parse_markdown_svelte } from "@mdsvex/parse";
 
 // Um post é interativo, e por isso hidratado no navegador, quando o corpo do
 // .svx tem um <script> de instância. O <script module> roda só uma vez e não dá
 // estado ao post.
 export function isLive(source: string): boolean {
-  const text = source
-    .replace(FENCE, "")
-    .replace(INLINE_CODE, "")
-    .replace(COMMENT, "");
-  return /<script(?![^>]*\bmodule\b)[\s>]/.test(text);
+  // Quem diz o que é código, comentário ou script é o mesmo parser do mdsvex,
+  // que só trata como script do post o <script> solto no primeiro nível (filho
+  // da raiz, o nó 0).
+  const { nodes } = parse_markdown_svelte(source);
+  return Array.from({ length: nodes.size }, (_, i) => nodes.get_node(i)).some(
+    ({ kind, parent, metadata }) =>
+      kind === "html" &&
+      parent === 0 &&
+      metadata.tag === "script" &&
+      !("module" in (metadata.attributes ?? {})) &&
+      metadata.attributes?.context !== "module",
+  );
 }
