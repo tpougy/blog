@@ -317,6 +317,19 @@ for (const lang of ["en", "pt"] as const) {
       await expect(page.locator("article")).toHaveText("");
     });
 
+    test("a busca não cola o número da linha no código", async ({ page }) => {
+      test.skip(process.env.E2E_SERVER === "dev", "o índice só existe no build");
+      await page.goto(post);
+      const content = await page.evaluate(async (lang) => {
+        const path = "/pagefind/pagefind.js";
+        const pagefind = await import(/* @vite-ignore */ path);
+        const { results } = await pagefind.search(`quokka${lang}`);
+        return (await results[0].data()).content;
+      }, lang);
+      expect(content).toContain("const outro");
+      expect(content).not.toMatch(/\d\s*const/);
+    });
+
     test("um post só de texto não é hidratado", async ({ page }) => {
       await page.goto(`/${lang}/blog/01-getting-started/`);
       await expect(page.locator("article")).toContainText(
