@@ -63,11 +63,12 @@
 {#if !error}
 
 <div>
-  {#if message}
-    <div class="mb-5 border-2 border-strong bg-box p-3">
-      {message}
-    </div>
-  {/if}
+  <!-- A região existe antes do texto, para o leitor de tela anunciá-lo. Sem
+       aviso ela não ocupa lugar nem tem caixa. -->
+  <div
+    role="status"
+    class={message ? "mb-5 border-2 border-strong bg-box p-3" : ""}
+  >{message}</div>
 
   <Post lang={attrs.lang} />
 

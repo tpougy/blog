@@ -725,3 +725,313 @@ test("o manifesto usa a cor de fundo do site", async ({ request }) => {
     background_color: "#f9f3f3",
   });
 });
+
+// .press anda 5px ao passar o mouse: a faixa que ele deixa continua sendo dele.
+test.describe(".press nas bordas", () => {
+  // Põe no início da página os .press do teste, que não navegam.
+  async function addVariants(page: Page) {
+    await page.goto("/pt/");
+    await page.evaluate(() => {
+      const style = document.createElement("style");
+      style.textContent = `#proprio::before { content: "> "; }`;
+      document.head.append(style);
+      const holder = document.createElement("div");
+      holder.style.cssText =
+        "display: flex; flex-direction: column; gap: 20px; align-items: start; padding: 20px";
+      holder.innerHTML = `
+        <button id="botao" class="box press px-3 py-2"><span>um botão</span></button>
+        <button id="estatico" class="box press static px-3 py-2">estático</button>
+        <button id="proprio" class="box press px-3 py-2">com before</button>
+        <p>texto <a id="em-linha" class="box press" href="/x/">em linha</a></p>
+        <div style="display: flex; gap: 1px">
+          <button id="vizinho" class="box press px-3 py-2">vizinho</button>
+          <button id="direita" class="box press px-3 py-2">direita</button>
+        </div>`;
+      document.querySelector("main")!.prepend(holder);
+    });
+    await page.evaluate(() => document.fonts.ready);
+  }
+
+  // Uma mão nunca fica parada, e o Chromium sem tela só refaz a conta do que
+  // está sob o mouse quando ele se mexe.
+  async function tremble(page: Page, x: number, y: number) {
+    for (let i = 0; i < 5; i++) {
+      await page.mouse.move(x + (i % 2) * 0.4, y + (i % 2) * 0.4);
+      await page.waitForTimeout(150);
+    }
+  }
+
+  // Clica de verdade a 2px de cada borda, depois de o elemento já ter andado, e
+  // diz em quais o clique chegou.
+  async function edgeClicks(page: Page, target: Locator) {
+    await target.scrollIntoViewIfNeeded();
+    await target.evaluate((element) => {
+      element.addEventListener("click", (event) => {
+        event.preventDefault();
+        const el = element as HTMLElement;
+        el.dataset.clicks = String(Number(el.dataset.clicks ?? 0) + 1);
+      });
+    });
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(150);
+    const box = (await target.boundingBox())!;
+    const points = {
+      esquerda: [box.x + 2, box.y + box.height / 2],
+      cima: [box.x + box.width / 2, box.y + 2],
+      direita: [box.x + box.width - 2, box.y + box.height / 2],
+      baixo: [box.x + box.width / 2, box.y + box.height - 2],
+    };
+    const hit: string[] = [];
+    for (const [edge, [x, y]] of Object.entries(points)) {
+      await page.mouse.move(0, 0);
+      await page.waitForTimeout(150);
+      const before = await target.evaluate((e) => e.getAttribute("data-clicks"));
+      await tremble(page, x, y);
+      await page.mouse.down();
+      await page.mouse.up();
+      const after = await target.evaluate((e) => e.getAttribute("data-clicks"));
+      if (before !== after) hit.push(edge);
+    }
+    return hit;
+  }
+
+  const edges = ["esquerda", "cima", "direita", "baixo"];
+
+  test("um cartão é clicável junto das quatro bordas", async ({ page }) => {
+    await page.goto("/pt/blog/");
+    await page.evaluate(() => document.fonts.ready);
+    const card = page.locator("main li a.box").first();
+    expect(await edgeClicks(page, card)).toEqual(edges);
+  });
+
+  for (const id of ["botao", "estatico", "proprio", "em-linha"]) {
+    test(`#${id} é clicável junto das quatro bordas`, async ({ page }) => {
+      await addVariants(page);
+      expect(await edgeClicks(page, page.locator(`#${id}`))).toEqual(edges);
+    });
+  }
+
+  test("o elemento não treme com o mouse parado na borda", async ({ page }) => {
+    await addVariants(page);
+    const button = page.locator("#botao");
+    const box = (await button.boundingBox())!;
+    await button.evaluate((element) => {
+      element.addEventListener("mouseleave", () => {
+        (element as HTMLElement).dataset.saiu = "";
+      });
+    });
+    for (const [x, y] of [
+      [box.x + 2, box.y + box.height / 2],
+      [box.x + box.width / 2, box.y + 2],
+    ]) {
+      await tremble(page, x, y);
+      await expect(button).not.toHaveAttribute("data-saiu");
+      await expect(button).toHaveCSS("transform", "matrix(1, 0, 0, 1, 5, 5)");
+      await page.mouse.move(0, 0);
+      await page.waitForTimeout(150);
+      await button.evaluate((e) => e.removeAttribute("data-saiu"));
+    }
+  });
+
+  // O id do que receberia um clique no ponto.
+  const at = (page: Page, x: number, y: number) =>
+    page.evaluate(
+      ([x, y]) => {
+        const element = document.elementFromPoint(x, y);
+        return element?.closest("[id]")?.id ?? element?.tagName;
+      },
+      [x, y] as const,
+    );
+
+  test("a faixa não toma o vizinho, nem cobre os filhos ou o ::before", async ({
+    page,
+  }) => {
+    await addVariants(page);
+    const right = (await page.locator("#direita").boundingBox())!;
+    const y = right.y + right.height / 2;
+    await page.mouse.move(right.x + 2, y);
+    await page.waitForTimeout(250);
+    expect(await at(page, right.x + 1, y)).toBe("direita");
+    expect(await at(page, right.x - 2, y)).toBe("vizinho");
+
+    const span = page.locator("#botao span");
+    await span.hover();
+    await page.waitForTimeout(250);
+    const inner = (await span.boundingBox())!;
+    expect(
+      await page.evaluate(
+        ([x, y]) => document.elementFromPoint(x, y)?.tagName,
+        [inner.x + inner.width / 2, inner.y + inner.height / 2] as const,
+      ),
+    ).toBe("SPAN");
+
+    // Um .press em linha não se estende pela página.
+    const inline = page.locator("#em-linha");
+    await inline.hover();
+    await page.waitForTimeout(250);
+    const link = (await inline.boundingBox())!;
+    expect(await at(page, link.x + 200, link.y + 2)).not.toBe("em-linha");
+
+    const own = page.locator("#proprio");
+    await own.hover();
+    expect(
+      await own.evaluate((e) => getComputedStyle(e, "::before").content),
+    ).toBe("\"> \"");
+  });
+});
+
+test("um .press dentro do texto não tem o sublinhado dos links", async ({
+  page,
+}) => {
+  await page.goto("/pt/blog/01-getting-started/");
+  await page.locator("article").evaluate((article) => {
+    const link = document.createElement("a");
+    link.className = "box press";
+    link.href = "/x/";
+    link.textContent = "botão no texto";
+    article.prepend(link);
+  });
+  await expect(
+    page.getByRole("link", { name: "botão no texto" }),
+  ).toHaveCSS("text-decoration-line", "none");
+});
+
+for (const [lang, title] of [
+  ["pt", "Busca"],
+  ["en", "Search"],
+]) {
+  test(`${lang}: o campo de busca tem nome`, async ({ page }) => {
+    await page.goto(`/${lang}/search/`);
+    await expect(
+      page.getByRole("textbox", { name: title, exact: true }),
+    ).toBeVisible();
+  });
+}
+
+for (const [lang, comment_, reply, replyField, send, nickname, sent] of [
+  [
+    "pt",
+    "Comentário",
+    "Responder",
+    "Responder...",
+    "Postar comentário",
+    "Apelido",
+    "Seu comentário foi enviado. Por favor aguarde pela aprovação.",
+  ],
+  [
+    "en",
+    "Comment",
+    "Reply",
+    "Reply...",
+    "Comment",
+    "Nickname",
+    "Your comment has been sent. Please wait for approval.",
+  ],
+]) {
+  test(`${lang}: o campo principal e o de resposta têm rótulos próprios`, async ({
+    page,
+  }) => {
+    await openComments(page, lang);
+    const field = (name: string) =>
+      page.getByRole("textbox", { name, exact: true });
+    await expect(field(comment_)).toHaveCount(1);
+    await expect(field(replyField)).toHaveCount(0);
+    await page.getByRole("button", { name: reply }).first().click();
+    await expect(field(comment_)).toHaveCount(1);
+    await expect(field(replyField)).toHaveCount(1);
+  });
+
+  test(`${lang}: o aviso de comentário enviado é anunciado`, async ({
+    page,
+  }) => {
+    await openComments(page, lang);
+    // O envio também é respondido aqui: nada chega ao Cusdis.
+    let posted = 0;
+    await page.route("https://cusdis.com/**", (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      posted++;
+      return route.fulfill({
+        json: {},
+        headers: { "access-control-allow-origin": "*" },
+      });
+    });
+    // A região existe, vazia e sem caixa à vista, antes de o texto chegar.
+    const status = page.locator(`footer [role="status"]`);
+    await expect(status).toHaveCount(1);
+    await expect(status).toHaveText("");
+    expect((await status.boundingBox())?.height ?? 0).toBe(0);
+    await expect(status).toHaveCSS("border-top-width", "0px");
+    await status.evaluate((e) => ((e as HTMLElement).dataset.mesma = ""));
+
+    await page.getByRole("textbox", { name: nickname }).fill("teste");
+    await page.getByRole("textbox", { name: comment_, exact: true }).fill("oi");
+    await page.locator("footer button", { hasText: send }).last().click();
+    await expect(status).toHaveText(sent);
+    await expect(status).toHaveAttribute("data-mesma", "");
+    await expect(status).toHaveCSS("border-top-width", "2px");
+    expect(posted).toBe(1);
+  });
+}
+
+test.describe("busca sem resultados", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route(/\/pagefind\/pagefind\.js/, (route) =>
+      route.fulfill({ contentType: "text/javascript", body: fakePagefind }),
+    );
+  });
+
+  for (const [lang, message] of [
+    ["pt", (q: string) => `Nenhum resultado para “${q}”.`],
+    ["en", (q: string) => `No results for “${q}”.`],
+  ] as const) {
+    test(`${lang}: o aviso só aparece quando a busca termina vazia`, async ({
+      page,
+    }) => {
+      await page.goto(`/${lang}/search/`);
+      await page.waitForFunction(() => "fake" in window);
+      const input = page.locator(".search-container input");
+      const status = page.locator(`.search-container [role="status"]`);
+      const ask = async (query: string) => {
+        await input.fill(query);
+        await page.waitForFunction(
+          (q) => (window as unknown as { fake: Fake }).fake.asked(q),
+          query,
+        );
+      };
+      const answer = (query: string, result: FakeCard[] | null) =>
+        page.evaluate(
+          async ([query, result]) => {
+            (window as unknown as { fake: Fake }).fake.answer(query, result);
+            await new Promise((done) => setTimeout(done, 50));
+          },
+          [query, result] as const,
+        );
+
+      await expect(status).toHaveCount(1);
+      await expect(status).toHaveText("");
+      // Carregando: ainda nada.
+      await ask("<b>um</b> $&");
+      await expect(status).toHaveText("");
+      await answer("<b>um</b> $&", []);
+      // O texto da consulta aparece como texto, nunca como HTML.
+      await expect(status).toHaveText(message("<b>um</b> $&"));
+      await expect(status.locator("b")).toHaveCount(0);
+      // Ao digitar de novo, o aviso sai antes de a resposta chegar.
+      await input.fill("dois");
+      await expect(status).toHaveText("");
+      await ask("dois");
+      await answer("dois", [{ id: "b", name: "dois" }]);
+      await expect(page.locator(".search-container a")).toHaveCount(1);
+      await expect(status).toHaveText("");
+      // Uma resposta substituída não conta como vazia.
+      await ask("três");
+      await answer("três", null);
+      await expect(status).toHaveText("");
+      await ask("quatro");
+      await answer("quatro", []);
+      await expect(status).toHaveText(message("quatro"));
+      await input.fill("");
+      await expect(status).toHaveText("");
+    });
+  }
+});

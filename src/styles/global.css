@@ -16,6 +16,8 @@
 }
 
 .press {
+  /* Para o ::after de baixo ficar preso nele, também num link em linha. */
+  position: relative;
   cursor: pointer;
   transition-property: transform, box-shadow, background-color, color;
   transition-duration: 90ms;
@@ -46,6 +48,28 @@
     transform: translate(5px, 5px);
     box-shadow: none;
     background-color: var(--accent);
+  }
+}
+
+/* Ao andar, o elemento sai de baixo do mouse na borda de cima e na da
+   esquerda: ele voltaria, andaria de novo, e o clique se perderia. O ::after
+   mantém dele a faixa deixada (5px, contados de dentro da borda de 2px), por
+   trás do conteúdo (z-index -1, na pilha que o transform cria).
+   Limites: um .press não pode usar o próprio ::after nem ter overflow que
+   corte a faixa; sem a borda de 2px, a faixa passa 2px do lugar original. */
+.press:active::after {
+  content: "";
+  position: absolute;
+  inset: -7px 0 0 -7px;
+  z-index: -1;
+}
+
+@media (hover: hover) {
+  .press:hover::after {
+    content: "";
+    position: absolute;
+    inset: -7px 0 0 -7px;
+    z-index: -1;
   }
 }
 

@@ -14,6 +14,9 @@
   const t = useTranslations(lang);
   // O formulário de resposta fica aberto junto do principal: ids próprios.
   const id = parentId ? `reply-${parentId}` : 'comment';
+  const contentLabel = t(
+    parentId ? 'comments.post.reply_placeholder' : 'comments.post.content_label',
+  );
   const api = getContext('api');
   const setMessage = getContext('setMessage');
   const { appId, pageId, pageUrl, pageTitle } = getContext('attrs');
@@ -86,13 +89,13 @@
   </div>
 
   <div>
-    <label class="mb-1 block font-bold text-strong" for="{id}-content">{t('comments.post.reply_placeholder')}</label>
+    <label class="mb-1 block font-bold text-strong" for="{id}-content">{contentLabel}</label>
     <textarea
       id="{id}-content"
       name="reply_content"
       class="w-full min-w-0 border-2 border-strong bg-box px-3 py-2 text-base text-ink block resize-y"
       rows="4"
-      title={t('comments.post.reply_placeholder')}
+      title={contentLabel}
       bind:value={content}
     />
   </div>

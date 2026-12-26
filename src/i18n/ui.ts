@@ -23,6 +23,7 @@ export const ui = {
     "search.description": "Search posts and projects",
 
     "search.placeholder": "Search...",
+    "search.no_results": "No results for “{query}”.",
 
     "content.reading_time": "min. read",
 
@@ -42,6 +43,7 @@ export const ui = {
 
     "comments.post.comment_has_been_sent":
       "Your comment has been sent. Please wait for approval.",
+    "comments.post.content_label": "Comment",
     "comments.post.content_is_required": "Content is required",
     "comments.post.email": "Email (optional)",
     "comments.post.nickname": "Nickname",
@@ -61,6 +63,7 @@ export const ui = {
     "search.description": "Busque posts e projetos",
 
     "search.placeholder": "Buscar...",
+    "search.no_results": "Nenhum resultado para “{query}”.",
 
     "content.reading_time": "min. de leitura",
 
@@ -80,6 +83,7 @@ export const ui = {
 
     "comments.post.comment_has_been_sent":
       "Seu comentário foi enviado. Por favor aguarde pela aprovação.",
+    "comments.post.content_label": "Comentário",
     "comments.post.content_is_required": "Conteúdo é requerido",
     "comments.post.email": "Email (opcional)",
     "comments.post.nickname": "Apelido",

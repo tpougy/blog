@@ -10,6 +10,8 @@
 
   let query = "";
   let results: any[] = [];
+  // A consulta cuja busca terminou sem nada, para o aviso.
+  let emptyFor: string | null = null;
   let pagefind: any;
 
   
@@ -30,11 +32,13 @@
   // Executa a busca com debounce
   const performSearch = debounce(async () => {
     const search = ++lastSearch;
+    const asked = query;
     if (query.trim().length > 0 && pagefind) {
       const searchResponse = await pagefind.debouncedSearch(query, {}, 100);
       // null: o Pagefind descartou a busca por haver outra mais nova.
       if (search !== lastSearch || searchResponse === null) return;
       results = searchResponse.results;
+      if (results.length === 0) emptyFor = asked;
     } else {
       results = [];
     }
@@ -42,6 +46,7 @@
 
   // Observa as mudanças na consulta
   $: if (query !== undefined) {
+    emptyFor = null;
     performSearch();
   }
 
@@ -51,9 +56,17 @@
   <input
     type="text"
     bind:value={query}
+    aria-label={t("search.title")}
     placeholder={t("search.placeholder")}
     class="box w-full px-4 py-3 text-base text-ink placeholder:text-soft"
   />
+
+  <!-- Só aparece com a busca da consulta atual já terminada, e vazia. -->
+  <p role="status" class="break-words">
+    {emptyFor === query && query.trim()
+      ? t("search.no_results").replace("{query}", () => query.trim())
+      : ""}
+  </p>
 
   <div class="flex flex-col gap-[18px]">
     {#if results.length > 0}
