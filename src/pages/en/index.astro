@@ -25,19 +25,19 @@ const projects = (await getCollection("projects"))
 
 <PageLayout title={HOME.TITLE} description={HOME.DESCRIPTION}>
   <Container>
-    <h2 class="animate font-semibold text-black dark:text-white">
+    <h2 class="font-semibold text-black dark:text-white">
       Welcome to my Blog!
     </h2>
     <div class="space-y-16">
       <!-- Intro -->
       <section>
         <article class="space-y-4">
-          <p class="animate">
+          <p>
             I'm Thomaz Pougy and in this space the goal is to delve into
             interesting topics about programming, software engineering as well
             as other cool and useful tech stuff (cof cof excel tips).
           </p>
-          <p class="animate">
+          <p>
             Comments, suggestions for posts and feedback for the blog are
             welcome!
           </p>
@@ -45,7 +45,7 @@ const projects = (await getCollection("projects"))
       </section>
 
       <!-- Blog -->
-      <section class="animate space-y-6">
+      <section class="space-y-6">
         <div class="flex flex-wrap items-center justify-between gap-y-2">
           <h5 class="font-semibold text-black dark:text-white">Last posts</h5>
           <Link href=`/${lang}/blog`> See all posts </Link>
@@ -62,7 +62,7 @@ const projects = (await getCollection("projects"))
       </section>
 
       <!-- Projects -->
-      <section class="animate space-y-6">
+      <section class="space-y-6">
         <div class="flex flex-wrap items-center justify-between gap-y-2">
           <h5 class="font-semibold text-black dark:text-white">
             Recent projects
@@ -81,7 +81,7 @@ const projects = (await getCollection("projects"))
       </section>
 
       <!-- Social -->
-      <section class="animate space-y-4">
+      <section class="space-y-4">
         <h5 class="font-semibold text-black dark:text-white">Contact</h5>
         <article>
           <p>

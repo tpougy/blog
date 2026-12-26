@@ -1,7 +1,58 @@
-@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;1,100;1,200;1,300;1,400;1,500;1,600;1,700&family=Inconsolata:wght@200..900&family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&display=swap");
+@import "@fontsource/cooper/900.css";
+@import "@fontsource/commit-mono/400.css";
+@import "@fontsource/commit-mono/400-italic.css";
+@import "@fontsource/commit-mono/700.css";
+@import "./tokens.css";
 
 @tailwind base;
 @tailwind components;
+
+/* Peças usadas também pelos componentes dos posts. Ficam fora de @layer, para o
+   Tailwind não as descartar, e antes das utilitárias, que podem ajustá-las. */
+.box {
+  background-color: var(--box);
+  border: 2px solid var(--strong);
+  box-shadow: 5px 5px 0 var(--accent);
+}
+
+.press {
+  cursor: pointer;
+  transition-property: transform, box-shadow, background-color, color;
+  transition-duration: 90ms;
+}
+
+/* O filho com cor própria também fica preto sobre o roxo. */
+.press:active,
+.press:active * {
+  color: #000;
+}
+
+.press:active {
+  transform: translate(5px, 5px);
+  box-shadow: none;
+  background-color: var(--accent);
+}
+
+/* Só onde há mouse: no celular o :hover ficaria preso depois do toque. */
+@media (hover: hover) {
+  .press:hover,
+  .press:hover * {
+    color: #000;
+  }
+
+  .press:hover {
+    transform: translate(5px, 5px);
+    box-shadow: none;
+    background-color: var(--accent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .press {
+    transition: none;
+  }
+}
+
 @tailwind utilities;
 
 html {
@@ -21,8 +72,25 @@ body {
 body {
   @apply font-sans antialiased;
   @apply flex flex-col;
-  @apply bg-[#F9F3F3] dark:bg-[#060C0C];
-  @apply text-black/80 dark:text-white/80;
+  @apply text-ink;
+  font-size: 14px;
+  line-height: 1.6;
+  /* Papel quadriculado. */
+  --grid: color-mix(in srgb, var(--ink) 7%, transparent);
+  background:
+    linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 26px 26px,
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 26px 26px,
+    var(--bg);
+}
+
+::selection {
+  background: var(--accent);
+  color: #000;
+}
+
+:focus-visible {
+  outline: 3px solid var(--link);
+  outline-offset: 3px;
 }
 
 h1,
@@ -31,12 +99,18 @@ h3,
 h4,
 h5,
 h6 {
-  @apply font-serif; /* Aplicando DM Serif Display nos headings */
+  @apply font-serif;
+}
+
+h1 {
+  @apply font-display font-black text-strong;
+  font-size: clamp(34px, 8.5vw, 52px);
+  line-height: 1.06;
 }
 
 header {
   @apply fixed left-0 right-0 top-0 z-50 py-5;
-  @apply bg-[#F9F3F3] dark:bg-[#060C0C];
+  @apply bg-bg;
   @apply border-b border-black dark:border-white;
 }
 
@@ -45,7 +119,7 @@ main {
 }
 
 footer {
-  @apply py-5 text-sm;
+  @apply bg-bg py-5 text-sm;
 }
 
 article {
@@ -66,15 +140,6 @@ blockquote {
   article a:hover {
     @apply no-underline;
   }
-}
-
-.animate {
-  @apply opacity-0;
-  @apply transition-opacity duration-150 ease-linear;
-}
-
-.animate.show {
-  @apply opacity-100;
 }
 
 html #back-to-top {

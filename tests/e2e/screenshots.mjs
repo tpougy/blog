@@ -76,11 +76,6 @@ try {
           await page.goto(`${origin}/${lang}/${path}`, {
             waitUntil: "networkidle",
           });
-          await page.waitForFunction(() =>
-            [...document.querySelectorAll(".animate")].every((el) =>
-              el.classList.contains("show"),
-            ),
-          );
           if (path === "blog/01-getting-started/") {
             await page.locator('footer a[href="https://cusdis.com"]').waitFor();
           }

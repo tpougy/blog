@@ -1,5 +1,7 @@
 import defaultTheme from "tailwindcss/defaultTheme";
 
+const mono = ['"Commit Mono"', ...defaultTheme.fontFamily.mono];
+
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: ["class"],
@@ -10,24 +12,21 @@ export default {
   ],
   theme: {
     extend: {
+      // As cores mudam com o tema em src/styles/tokens.css.
+      colors: {
+        bg: "var(--bg)",
+        box: "var(--box)",
+        ink: "var(--ink)",
+        strong: "var(--strong)",
+        soft: "var(--soft)",
+        accent: "var(--accent)",
+        link: "var(--link)",
+      },
       fontFamily: {
-        sans: [
-          "Inconsolata",
-          "JetBrains Mono",
-          "IBM Plex Mono",
-          ...defaultTheme.fontFamily.mono,
-        ],
-        serif: [
-          "Inconsolata",
-          "JetBrains Mono",
-          "IBM Plex Mono",
-          ...defaultTheme.fontFamily.mono,
-        ],
-        mono: [
-          "JetBrains Mono",
-          "IBM Plex Mono",
-          ...defaultTheme.fontFamily.mono,
-        ],
+        display: ['"Cooper*"', "Georgia", "serif"],
+        sans: mono,
+        serif: mono,
+        mono,
       },
     },
   },

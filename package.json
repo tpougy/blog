@@ -30,6 +30,8 @@
     "@astrojs/upgrade": "^0.3.4",
     "@ethercorps/svelte-h2j": "5.0.0-next.2",
     "@expressive-code/plugin-line-numbers": "0.44.4",
+    "@fontsource/commit-mono": "5.2.5",
+    "@fontsource/cooper": "5.2.2",
     "@fontsource/inter": "^5.2.5",
     "@fontsource/lora": "^5.2.5",
     "@fujocoded/expressive-code-caption": "^0.0.3",

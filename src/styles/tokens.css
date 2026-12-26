@@ -1,0 +1,22 @@
+/* Cores do site, também usadas pelos componentes dos posts. Ficam em :root e
+   html.dark, nunca num .dark sozinho: a seção de comentários tem uma .dark
+   interna. */
+:root {
+  --bg: #f9f3f3;
+  --box: #ffffff;
+  --ink: #1c1a1a;
+  --strong: #000000;
+  --soft: #5f5858;
+  --accent: #9b7bff;
+  --link: #5a2fd6;
+}
+
+html.dark {
+  --bg: #060c0c;
+  --box: #0e1616;
+  --ink: #d4d6d6;
+  --strong: #ffffff;
+  --soft: #98a0a0;
+  --accent: #9b7bff;
+  --link: #b9a3ff;
+}
