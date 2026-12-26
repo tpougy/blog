@@ -1,0 +1,53 @@
+---
+title: "Post vivo"
+description: "PT O post inteiro reage"
+date: "Mar 24 2024"
+lang: "pt"
+---
+
+<script lang="ts">
+  import Barra from "./Barra.svelte";
+  import Caixa from "$components/Caixa.svelte";
+  let taxa = $state(5);
+  const total = $derived(Math.round(1000 * (1 + taxa / 100) ** 12));
+  // Cada hidratação acrescenta um elemento: deve haver um só.
+  $effect(() => {
+    const mark = document.createElement("i");
+    mark.className = "efeito";
+    document.querySelector("article")!.append(mark);
+  });
+</script>
+
+::toc[Neste post]
+
+## Juros
+
+Com taxa de *{taxa}%*, mil reais viram <output class="total">{total}</output>.
+
+<input class="taxa" type="range" min="1" max="10" bind:value={taxa} />
+
+<Barra bind:valor={taxa}>dentro</Barra>
+
+{#if taxa > 7}
+
+Isso está _muito_ caro.
+
+```ts
+const caro = true;
+```
+
+{/if}
+
+```ts title="juros.ts" {1}
+const obj = { a: 1 };
+```
+
+![Chart](./assets/chart.png)
+
+<Caixa bind:valor={taxa} />
+
+[Link](https://example.com)
+
+:::nota[Oi]
+Texto *forte* da nota, taxa {taxa}.
+:::

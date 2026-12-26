@@ -1,7 +1,7 @@
 # build output
 dist/
 public/pagefind/
-content/
+/content
 
 # generated types
 .astro/
@@ -26,3 +26,10 @@ pnpm-debug.log*
 # aider python
 .venv*/
 .aider*
+
+# playwright
+test-results/
+playwright-report/
+tests/e2e/__baseline__/
+tests/e2e/__current__/
+content.e2e-backup

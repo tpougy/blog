@@ -20,6 +20,9 @@ export const ui = {
 
     "content.reading_time": "min. read",
 
+    "code.copy": "Copy code",
+    "code.copied": "Copied",
+
     "comments.title": "Comments",
 
     "comments.section.loading": "Loading",
@@ -45,6 +48,9 @@ export const ui = {
     "search.placeholder": "Buscar...",
 
     "content.reading_time": "min. de leitura",
+
+    "code.copy": "Copiar código",
+    "code.copied": "Copiado",
 
     "comments.title": "Comentários",
 

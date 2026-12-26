@@ -1,0 +1,4 @@
+# Lido pelo `bun pagefind`. Os números de linha dos blocos de código dos posts
+# entrariam colados na primeira palavra de cada linha ("1export").
+exclude_selectors:
+  - "pre.twinkleplop .ln"

@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@mdsvex/plugin-toc": "0.2.0",
+    "pacote-teste": "file:./pacote-teste"
+  }
+}

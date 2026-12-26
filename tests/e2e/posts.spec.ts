@@ -1,0 +1,599 @@
+// Precisa do conteúdo de tests/fixtures: rode com `bun run test:content`.
+import type { Locator, Page } from "@playwright/test";
+import { blockExternal } from "./block-external.mjs";
+import { expect, test } from "./test";
+
+// Conteúdo sem componentes, plugins nem dependências (run.sh minimo).
+const minimal = process.env.E2E_CONTENT === "minimo";
+
+// Avisos do Svelte (hidratação que não bate, por exemplo) e erros no console.
+// Recursos externos são bloqueados nos testes, e o navegador reclama deles.
+function consoleProblems(page: Page) {
+  const problems: string[] = [];
+  page.on("console", (message) => {
+    const { url } = message.location();
+    if (url && !url.startsWith("http://localhost")) return;
+    if (
+      message.type() === "error" ||
+      (message.type() === "warning" && /svelte|hydrat/i.test(message.text()))
+    ) {
+      problems.push(message.text());
+    }
+  });
+  return problems;
+}
+
+// O corpo de todo JavaScript que a página baixar.
+function scripts(page: Page) {
+  const bodies: Promise<string>[] = [];
+  page.on("response", (response) => {
+    const type = response.headers()["content-type"] ?? "";
+    if (type.includes("javascript")) bodies.push(response.text());
+  });
+  return async () => {
+    await page.waitForLoadState("networkidle");
+    return (await Promise.all(bodies)).join("\n");
+  };
+}
+
+// Só depois de hidratado o post responde: o HTML do servidor é igual antes.
+async function hydrated(page: Page) {
+  await expect(page.locator("[data-live][data-hydrated]")).toBeVisible();
+}
+
+// Usa tudo que é interativo no post 03-vivo, a partir do estado inicial.
+async function interact(page: Page, expensive: string) {
+  const total = page.locator("article .total");
+  await expect(total).toHaveText("1796");
+  await page.locator(".taxa").fill("9");
+  await expect(total).toHaveText("2813");
+  await expect(page.locator("article")).toContainText(expensive);
+  await page.click(".mais"); // Barra.svelte, com bind:
+  await expect(total).toHaveText("3138");
+  await page.click(".caixa"); // componente compartilhado, decrementa
+  await expect(total).toHaveText("2813");
+  // Componente com $state vindo de um pacote do conteúdo.
+  const counter = page.locator(".contador");
+  await expect(counter).toHaveText("cliques: 0");
+  await counter.click();
+  await expect(counter).toHaveText("cliques: 1");
+}
+
+// Todo bloco de código tem o seu botão, e só um.
+async function oneButtonPerBlock(page: Page) {
+  const blocks = page.locator("article pre.twinkleplop");
+  await expect(blocks.first().locator("button.copy-code")).toBeVisible();
+  const count = await blocks.count();
+  await expect(page.locator("article button.copy-code")).toHaveCount(count);
+  await expect(
+    page.locator("article pre.twinkleplop:has(> button.copy-code)"),
+  ).toHaveCount(count);
+}
+
+// Carrega outra cópia do script dos posts, como faz uma aba aberta durante um
+// deploy: a página passa a ter o script velho e o novo.
+async function secondScript(page: Page) {
+  await page.evaluate(async (dev) => {
+    if (dev) {
+      const path = "/src/mdsvex/activate.ts?copia";
+      const copy = await import(/* @vite-ignore */ path);
+      document.addEventListener("astro:page-load", copy.activatePost);
+    } else {
+      const script = "script[src*=PostBody]";
+      const { src } = document.querySelector<HTMLScriptElement>(script)!;
+      await import(/* @vite-ignore */ `${src}?copia`);
+    }
+  }, process.env.E2E_SERVER === "dev");
+}
+
+// O código do post: em dev, o .svx; no build, um article.<hash>.js.
+const postCode = (slug: string) =>
+  new RegExp(`${slug}/article\\.svx|/_astro/article\\.[^/]+\\.js`);
+
+const labels = {
+  en: { copy: "Copy code", copied: "Copied" },
+  pt: { copy: "Copiar código", copied: "Copiado" },
+};
+
+// Clica no botão do bloco e devolve o que foi para a área de transferência.
+async function copy(page: Page, block: Locator, lang: "en" | "pt") {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.evaluate(() => navigator.clipboard.writeText(""));
+  await block.getByRole("button", { name: labels[lang].copy }).click();
+  await expect(block.getByRole("status")).toHaveText(labels[lang].copied);
+  return page.evaluate(() => navigator.clipboard.readText());
+}
+
+// O bloco com título juros.ts.
+function juros(page: Page) {
+  return page.locator("article figure", { hasText: "juros.ts" }).locator("pre");
+}
+
+for (const lang of ["en", "pt"] as const) {
+  const live = `/${lang}/blog/03-vivo/`;
+  const expensive =
+    lang === "pt" ? "Isso está muito caro." : "This is very expensive.";
+
+  test.describe(`${lang}: post .svx interativo`, () => {
+    test("os componentes reagem", async ({ page }) => {
+      const problems = consoleProblems(page);
+      await page.goto(live);
+      await expect(page.locator("[data-live]")).toHaveAttribute(
+        "data-live",
+        `/content/posts/${lang}/03-vivo/article.svx`,
+      );
+      await expect(page.locator(".caixa")).toHaveCSS("color", "rgb(1, 2, 3)");
+      await expect(page.locator(".caixa")).toHaveCSS("border-top-width", "4px");
+      await hydrated(page);
+      await interact(page, expensive);
+      expect(problems).toEqual([]);
+    });
+
+    test("o conteúdo traz plugins e blocos", async ({ page }) => {
+      const problems = consoleProblems(page);
+      await page.goto(live);
+      await hydrated(page);
+      // ::toc vem de um plugin do npm, declarado só no package.json do conteúdo.
+      const heading = lang === "pt" ? "juros" : "interest";
+      await expect(
+        page.locator(`article nav.toc a[href="#${heading}"]`),
+      ).toBeVisible();
+      // O atributo do título vem de um plugin do próprio conteúdo.
+      await expect(page.locator(`article h2#${heading}`)).toHaveAttribute(
+        "data-marca",
+        "conteudo",
+      );
+      // :::nota é um componente do conteúdo.
+      const note = page.locator("article .nota");
+      await expect(note).toHaveCSS("border-top-color", "rgb(9, 9, 9)");
+      await expect(note.locator(".fecha")).toHaveText("Oi");
+      await expect(note).toContainText("taxa 5");
+      await page.locator(".taxa").fill("9");
+      await expect(note).toContainText("taxa 9");
+      await note.locator(".fecha").click();
+      await expect(note).not.toContainText("taxa 9");
+      expect(problems).toEqual([]);
+    });
+
+    test("o código se copia, também o que surge num {#if}", async ({
+      page,
+    }) => {
+      const problems = consoleProblems(page);
+      await page.goto(live);
+      await hydrated(page);
+      await expect(page.locator("article figcaption")).toHaveText("juros.ts");
+      expect(await copy(page, juros(page), lang)).toBe("const obj = { a: 1 };");
+      const late = page.locator("article pre", { hasText: "const caro" });
+      for (let i = 0; i < 2; i++) {
+        await page.locator(".taxa").fill("9");
+        await oneButtonPerBlock(page);
+        expect(await copy(page, late, lang)).toBe("const caro = true;");
+        await page.locator(".taxa").fill("5");
+        await expect(late).toHaveCount(0);
+        await oneButtonPerBlock(page);
+      }
+      expect(problems).toEqual([]);
+    });
+
+    test("continuam reagindo com as transições de página", async ({ page }) => {
+      const problems = consoleProblems(page);
+      await page.goto(`/${lang}/blog/`);
+      // Uma recarga completa apagaria a marca.
+      await page.evaluate(() => Object.assign(window, { mesmaPagina: true }));
+      await page.click(`a[href="${live}"]`);
+      await page.waitForURL(live);
+      await hydrated(page);
+      await interact(page, expensive);
+      await oneButtonPerBlock(page);
+      const left = await page.locator("article").elementHandle();
+      await page.goBack();
+      await page.waitForURL(`/${lang}/blog/`);
+      await expect(page.locator(`a[href="${live}"]`)).toBeVisible();
+      // Quem saiu da página não é mais observado.
+      const added = await left!.evaluate(async (article) => {
+        const block = document.createElement("pre");
+        block.className = "twinkleplop";
+        article.querySelector("[data-live]")!.append(block);
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        return block.childElementCount;
+      });
+      expect(added).toBe(0);
+      await page.goForward();
+      await page.waitForURL(live);
+      await hydrated(page);
+      await interact(page, expensive);
+      expect(await page.evaluate(() => "mesmaPagina" in window)).toBe(true);
+      expect(problems).toEqual([]);
+    });
+
+    test("um astro:page-load repetido mantém o estado", async ({ page }) => {
+      const problems = consoleProblems(page);
+      await page.goto(live);
+      await hydrated(page);
+      await interact(page, expensive);
+      // O roteador do Astro pode disparar o evento de novo na mesma página.
+      await page.evaluate(async () => {
+        document.dispatchEvent(new Event("astro:page-load"));
+        // Tempo para uma segunda hidratação, que não deve acontecer.
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      });
+      await expect(page.locator("article .total")).toHaveText("2813");
+      await expect(page.locator(".contador")).toHaveText("cliques: 1");
+      await oneButtonPerBlock(page);
+      expect(problems).toEqual([]);
+    });
+
+    test("um segundo script, de outro deploy, não hidrata de novo", async ({
+      page,
+    }) => {
+      const problems = consoleProblems(page);
+      await page.goto(`/${lang}/blog/01-getting-started/`);
+      await secondScript(page);
+      await page.click(`header a[href="/${lang}/blog/"]`);
+      await page.click(`a[href="${live}"]`);
+      await page.waitForURL(live);
+      await hydrated(page);
+      // Tempo para a segunda hidratação, que não deve acontecer.
+      await page.waitForLoadState("networkidle");
+      await page.waitForTimeout(200);
+      await expect(page.locator("article .efeito")).toHaveCount(1);
+      await interact(page, expensive);
+      await oneButtonPerBlock(page);
+      expect(problems).toEqual([]);
+    });
+
+    test("um código que não chega é pedido de novo no evento seguinte", async ({
+      page,
+      pageErrors,
+    }) => {
+      const chunk = postCode("03-vivo");
+      await page.route(chunk, (route) => route.abort());
+      await page.goto(live);
+      await expect.poll(() => pageErrors.length).toBe(1);
+      await expect(page.locator("[data-hydrated]")).toHaveCount(0);
+      await page.unroute(chunk);
+      await page.evaluate(() =>
+        document.dispatchEvent(new Event("astro:page-load")),
+      );
+      await hydrated(page);
+      await interact(page, expensive);
+      expect(pageErrors).toHaveLength(1);
+      pageErrors.length = 0;
+    });
+
+    test("sair antes de o código chegar não hidrata a página deixada", async ({
+      page,
+    }) => {
+      const problems = consoleProblems(page);
+      const chunk = postCode("03-vivo");
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await page.route(chunk, async (route) => {
+        await held;
+        await route.continue();
+      });
+      const link = page.locator(`a[href="${live}"]`);
+
+      await page.goto(`/${lang}/blog/`);
+      const requested = page.waitForRequest(chunk);
+      await link.click();
+      await page.waitForURL(live);
+      await requested;
+      const left = await page.locator("[data-live]").elementHandle();
+      await page.goBack();
+      await expect(link).toBeVisible();
+      await link.click();
+      await page.waitForURL(live);
+      await expect(page.locator("[data-live]")).toBeVisible();
+      release();
+
+      await hydrated(page);
+      expect(await left!.evaluate((el) => el.isConnected)).toBe(false);
+      expect(await left!.getAttribute("data-hydrated")).toBeNull();
+      const counter = page.locator(".contador");
+      await counter.click();
+      await expect(counter).toHaveText("cliques: 1");
+      expect(problems).toEqual([]);
+    });
+
+    test("o post de texto não baixa o código do interativo", async ({
+      page,
+      context,
+    }) => {
+      // Marca que sobrevive à compilação de article.svx: o HTML do <output>.
+      const code = /<output class=\\?"total/;
+      const liveTab = await context.newPage();
+      const liveScripts = scripts(liveTab);
+      await liveTab.goto(live);
+      await hydrated(liveTab);
+      expect(await liveScripts()).toMatch(code);
+
+      const textScripts = scripts(page);
+      await page.goto(`/${lang}/blog/01-getting-started/`);
+      const loaded = await textScripts();
+      expect(loaded.length).toBeGreaterThan(0);
+      expect(loaded).not.toMatch(code);
+      expect(loaded).not.toContain("configuration of Nano");
+      expect(loaded).not.toContain(`quokka${lang}`);
+    });
+
+    test("sem JavaScript o HTML já traz o conteúdo", async ({
+      browser,
+      baseURL,
+    }) => {
+      const context = await browser.newContext({
+        javaScriptEnabled: false,
+        baseURL,
+      });
+      await blockExternal(context);
+      const page = await context.newPage();
+      await page.goto(live);
+      await expect(page.locator("article .total")).toHaveText("1796");
+      await expect(page.locator(".contador")).toHaveText("cliques: 0");
+      // Sem script não há botão que não funcionaria.
+      await expect(page.locator("article pre.twinkleplop")).toHaveCount(1);
+      await expect(page.locator("button.copy-code")).toHaveCount(0);
+      await context.close();
+    });
+  });
+}
+
+// O Quebra.svelte do post 05-quebra desenha no build e lança no navegador.
+for (const lang of ["en", "pt"] as const) {
+  test.describe(`${lang}: post .svx que falha no navegador`, () => {
+    test("continua legível, com os botões, e o erro aparece", async ({
+      page,
+      pageErrors,
+    }) => {
+      const failure = "falha-no-navegador";
+      // Em dev a mensagem traz também a pilha de componentes.
+      const errors = () => pageErrors.map((message) => message.split("\n")[0]);
+      const readable = async () => {
+        await expect(page.locator("article")).toContainText(
+          lang === "pt" ? "continua legível" : "stays readable",
+        );
+        await expect(page.locator("article .do-servidor")).toBeVisible();
+        await oneButtonPerBlock(page);
+        const block = page.locator("article pre").first();
+        expect(await copy(page, block, lang)).toBe("const ok = true;");
+        await expect(page.locator("[data-hydrated]")).toHaveCount(0);
+      };
+      await page.goto(`/${lang}/blog/05-quebra/`);
+      await expect.poll(errors).toEqual([failure]);
+      await readable();
+      // Um segundo script também falha, sem deixar botões mortos.
+      await secondScript(page);
+      await page.evaluate(() =>
+        document.dispatchEvent(new Event("astro:page-load")),
+      );
+      await expect.poll(errors).toEqual([failure, failure]);
+      await readable();
+      pageErrors.length = 0;
+    });
+  });
+}
+
+for (const lang of ["en", "pt"] as const) {
+  const post = `/${lang}/blog/02-texto/`;
+
+  test.describe(`${lang}: post .svx de texto`, () => {
+    test("a sintaxe do mdsvex vira HTML", async ({ page }) => {
+      const response = await page.goto(post);
+      expect(response?.status()).toBe(200);
+      const article = page.locator("article");
+      await expect(article.locator("strong").first()).toHaveText("negrito");
+      await expect(article.locator("em").first()).toHaveText("itálico");
+      await expect(article).toContainText("{1, 2}");
+      await expect(article).toContainText("Bloco fechado.");
+      await expect(article).toContainText("Um item.");
+      await expect(article).toContainText(`${lang.toUpperCase()} Text with`);
+      await expect(article.locator("td").first()).toHaveText("cell one");
+      await expect(article.locator("sup a")).toHaveAttribute("href", /^#/);
+      await expect(article).toContainText("Footnote text.");
+      await expect(article.locator("pre").first()).toContainText(
+        "const obj = { a: 1 };",
+      );
+      await expect(article.getByText("tailwind")).toHaveCSS(
+        "text-underline-offset",
+        "7px",
+      );
+    });
+
+    // É o que o new-post cria, ainda como rascunho.
+    test("um post sem corpo abre", async ({ page }) => {
+      const response = await page.goto(`/${lang}/blog/04-vazio/`);
+      expect(response?.status()).toBe(200);
+      await expect(page.locator(`[data-pagefind-meta="title"]`)).toHaveText(
+        "Vazio",
+      );
+      await expect(page.locator("article")).toHaveText("");
+    });
+
+    test("a busca não cola o número da linha no código", async ({ page }) => {
+      test.skip(
+        process.env.E2E_SERVER === "dev",
+        "o índice só existe no build",
+      );
+      await page.goto(post);
+      const content = await page.evaluate(async (lang) => {
+        const path = "/pagefind/pagefind.js";
+        const pagefind = await import(/* @vite-ignore */ path);
+        const { results } = await pagefind.search(`quokka${lang}`);
+        return (await results[0].data()).content;
+      }, lang);
+      expect(content).toContain("const outro");
+      expect(content).not.toMatch(/\d\s*const/);
+    });
+
+    test("um post só de texto não é hidratado", async ({ page }) => {
+      await page.goto(`/${lang}/blog/01-getting-started/`);
+      await expect(page.locator("article")).toContainText(
+        "configuration of Nano",
+      );
+      await expect(page.locator("[data-live]")).toHaveCount(0);
+    });
+
+    test("o botão copia só o código", async ({ page }) => {
+      await page.goto(post);
+      await expect(
+        juros(page).locator("..").locator("figcaption"),
+      ).toBeVisible();
+      expect(await copy(page, juros(page), lang)).toBe(
+        "const obj = { a: 1 };\nconst outro = 2;",
+      );
+      // O aviso some e o botão volta ao normal.
+      await expect(juros(page).getByRole("status")).toHaveText("");
+    });
+
+    test("um post sem JavaScript próprio também copia", async ({ page }) => {
+      await page.goto(`/${lang}/blog/`);
+      // Pela navegação do Astro, sem recarregar a página.
+      await page.click(`a[href="/${lang}/blog/01-getting-started/"]`);
+      await page.waitForURL(`/${lang}/blog/01-getting-started/`);
+      await oneButtonPerBlock(page);
+      // Um bloco sem título, com uma linha em branco no meio.
+      const block = page.locator("article pre", { hasText: "const HOME" });
+      expect(await copy(page, block, lang)).toBe(`// src/consts.ts
+
+export const HOME: Metadata = {
+  TITLE: "Home",
+  DESCRIPTION: "Astro Nano is a minimal and lightweight blog and portfolio.",
+};`);
+      await expect(page.locator("[data-live]")).toHaveCount(0);
+    });
+
+    test("a cópia recusada não é anunciada", async ({ page }) => {
+      await page.addInitScript(() => {
+        navigator.clipboard.writeText = () => {
+          document.body.dataset.refused = "";
+          return Promise.reject(new DOMException("não", "NotAllowedError"));
+        };
+      });
+      await page.goto(post);
+      const button = juros(page).locator("button.copy-code");
+      await button.click();
+      await expect(page.locator("body[data-refused]")).toBeAttached();
+      await expect(juros(page).getByRole("status")).toHaveText("");
+      await expect(button).not.toHaveAttribute("data-copied");
+    });
+
+    test("o bloco tem números, destaque e cores dos dois temas", async ({
+      page,
+    }) => {
+      const block = juros(page);
+      const background = (locator: Locator) =>
+        locator.evaluate((el) => getComputedStyle(el).backgroundColor);
+      for (const [theme, color] of [
+        ["light", "rgb(255, 255, 255)"],
+        ["dark", "rgb(40, 42, 54)"],
+      ] as const) {
+        await page.emulateMedia({ colorScheme: theme });
+        await page.goto(post);
+        await expect(block).toHaveCSS("background-color", color);
+        await expect(block.locator(".ln").first()).toHaveCSS(
+          "user-select",
+          "none",
+        );
+        const marked = await background(block.locator(".l.highlight"));
+        expect(marked).not.toBe(
+          await background(block.locator(".l:not(.highlight)")),
+        );
+      }
+    });
+
+    test("em 390 px a linha longa rola dentro do bloco", async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 800 });
+      await page.goto(post);
+      const block = page.locator("article pre", { hasText: "const longa" });
+      const button = block.locator("button.copy-code");
+      const before = await button.boundingBox();
+      const scrolled = await block.locator("code").evaluate((code) => {
+        code.scrollLeft = 10_000;
+        return code.scrollLeft;
+      });
+      expect(scrolled).toBeGreaterThan(0);
+      // O botão não rola junto com o código.
+      expect(await button.boundingBox()).toEqual(before);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(390);
+    });
+
+    test("os blocos e elementos do conteúdo valem sem <script>", async ({
+      page,
+    }) => {
+      test.skip(minimal, "o conteúdo mínimo não tem a pasta mdsvex/");
+      const problems = consoleProblems(page);
+      await page.goto(post);
+      const note = page.locator("article .nota");
+      const text =
+        lang === "pt" ? "Nota sem script." : "A note without script.";
+      await expect(note).toContainText(text);
+      // O bloco basta para o post ser hidratado, e o botão dele responde.
+      await hydrated(page);
+      await note.locator(".fecha").click();
+      await expect(note).not.toContainText(text);
+      // O blockquote do conteúdo entra no lugar do HTML puro; as imagens
+      // continuam com o componente do blog (testes abaixo).
+      await expect(page.locator("article blockquote")).toHaveClass("citacao");
+      expect(problems).toEqual([]);
+    });
+
+    test("sem a pasta mdsvex/ o elemento é o HTML puro", async ({ page }) => {
+      test.skip(!minimal, "só no conteúdo mínimo");
+      await page.goto(post);
+      await expect(page.locator("article blockquote")).not.toHaveClass(
+        "citacao",
+      );
+    });
+
+    test("a imagem relativa é otimizada e carrega", async ({ page }) => {
+      await page.goto(post);
+      // 800px cabe menos que 2x na coluna de texto: vai o arquivo inteiro.
+      const chart = page.locator("article picture img[alt=Chart]");
+      await chart.scrollIntoViewIfNeeded();
+      await expect(chart).toHaveJSProperty("naturalWidth", 800);
+      // 1600px sobra: telas 1x recebem a versão de 800px, que o navegador conta
+      // como 800px nas duas telas.
+      const wide = page.locator("article picture img[alt=Wide]");
+      await wide.scrollIntoViewIfNeeded();
+      await expect(wide).toHaveJSProperty("naturalWidth", 800);
+      await expect(
+        page.locator("article picture source").last(),
+      ).toHaveAttribute("srcset", / 1x, .* 2x$/);
+    });
+
+    for (const [theme, hidden] of [
+      ["light", "dark"],
+      ["dark", "light"],
+    ] as const) {
+      test(`no tema ${theme} só a imagem ${theme} aparece`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ colorScheme: theme });
+        await page.goto(post);
+        const shown = page.locator(`article img.theme-img-${theme}`);
+        await shown.scrollIntoViewIfNeeded();
+        await expect(shown).toBeVisible();
+        await expect(shown).toHaveJSProperty("naturalWidth", 120);
+        await expect(
+          page.locator(`article img.theme-img-${hidden}`),
+        ).toBeHidden();
+      });
+    }
+
+    test("a busca encontra o post", async ({ page }) => {
+      test.skip(
+        process.env.E2E_SERVER === "dev",
+        "o índice do Pagefind só existe no build",
+      );
+      const ready = page.waitForResponse(/\/pagefind\/pagefind\..*\.pf_meta/);
+      await page.goto(`/${lang}/search/`);
+      await ready;
+      await page.locator(".search-container input").fill(`quokka${lang}`);
+      await expect(
+        page.locator(`.search-container a[href="${post}"]`),
+      ).toBeVisible();
+    });
+  });
+}

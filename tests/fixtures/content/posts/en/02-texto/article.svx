@@ -1,0 +1,61 @@
+---
+title: "Texto"
+description: "EN Plain text post written in mdsvex."
+date: "Mar 23 2024"
+lang: "en"
+---
+
+EN Text with *negrito* and _itálico_, plus quokkaen.
+
+Braces: \{1, 2\}
+
+{#if true}
+
+{#if true}
+
+Bloco fechado.
+
+{:else}
+
+Outro ramo.
+
+{/if}
+
+- {#each ["item"] as item}
+
+  Um {item}.
+
+  {/each}
+
+{/if}
+
+<span class="underline underline-offset-[7px]">tailwind</span>
+
+| Column A | Column B |
+| --- | --- |
+| cell one | cell two |
+
+A sentence with a footnote.[^1]
+
+```ts title="juros.ts" {1}
+const obj = { a: 1 };
+const outro = 2;
+```
+
+```ts
+const longa = "uma linha que não cabe em 390 px: ela precisa rolar dentro do bloco, nunca a página inteira";
+```
+
+![Chart](./assets/chart.png)
+
+![Wide](./assets/wide.png)
+
+![Pair](/images/pair.light.png)
+
+[^1]: Footnote text.
+
+> Citação do post.
+
+:::nota[Oi]
+A note without script.
+:::

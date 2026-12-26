@@ -1,0 +1,3 @@
+# Sem isto um `bun test` sem argumento pegaria os testes do Playwright.
+[test]
+root = "tests/unit"
