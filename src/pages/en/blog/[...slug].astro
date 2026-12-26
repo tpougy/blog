@@ -45,21 +45,20 @@ type Props = CollectionEntry<"posts">;
   title={post.data.title}
   description={post.data.description}
 >
-  <Container pagefindBody={true}>
-    <div class="mb-[34px]" data-pagefind-ignore data-search-ignore>
+  <Container searchBody={true}>
+    <div class="mb-[34px]" data-search-ignore>
       <BackToPrev href={`/${lang}/blog`} />
     </div>
     <div class="mb-[34px]">
       <div
         class="mb-2.5 flex flex-wrap items-center gap-x-1.5 text-soft"
-        data-pagefind-ignore
         data-search-ignore
       >
         <FormattedDate date={post.data.date} lang={lang} />
         &middot;
         <span>{readingTime(post.body, lang)}</span>
       </div>
-      <h1 data-pagefind-meta="title">{post.data.title}</h1>
+      <h1>{post.data.title}</h1>
     </div>
     <article>
       <PostBody id={page.id} body={page.body ?? ""} />

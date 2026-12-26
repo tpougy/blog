@@ -24,6 +24,13 @@ export const ui = {
 
     "search.placeholder": "Search...",
     "search.no_results": "No results for “{query}”.",
+    "search.count.one": "1 result",
+    "search.count.other": "{n} results",
+    "search.approximate":
+      "No exact results for “{query}”. Showing similar ones.",
+    "search.loading": "Loading the search...",
+    "search.error": "Could not load the search.",
+    "search.retry": "Try again",
 
     "content.reading_time": "min. read",
 
@@ -68,6 +75,13 @@ export const ui = {
 
     "search.placeholder": "Buscar...",
     "search.no_results": "Nenhum resultado para “{query}”.",
+    "search.count.one": "1 resultado",
+    "search.count.other": "{n} resultados",
+    "search.approximate":
+      "Nenhum resultado exato para “{query}”. Mostrando parecidos.",
+    "search.loading": "Carregando a busca...",
+    "search.error": "Não foi possível carregar a busca.",
+    "search.retry": "Tentar de novo",
 
     "content.reading_time": "min. de leitura",
 

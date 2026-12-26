@@ -80,6 +80,5 @@ echo "Building..."
 # de imagens fica.
 bun astro sync --force
 bun astro build --force
-bun pagefind --site dist
 
 echo "Build complete."

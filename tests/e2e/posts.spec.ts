@@ -1,5 +1,5 @@
 // Precisa do conteúdo de tests/fixtures: rode com `bun run test:content`.
-import type { Locator, Page } from "@playwright/test";
+import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { blockExternal } from "./block-external.mjs";
@@ -460,26 +460,22 @@ for (const lang of ["en", "pt"] as const) {
     test("um post sem corpo abre", async ({ page }) => {
       const response = await page.goto(`/${lang}/blog/04-vazio/`);
       expect(response?.status()).toBe(200);
-      await expect(page.locator(`[data-pagefind-meta="title"]`)).toHaveText(
-        "Vazio",
-      );
+      await expect(page.locator("main h1")).toHaveText("Vazio");
       await expect(page.locator("article")).toHaveText("");
     });
 
-    test("a busca não cola o número da linha no código", async ({ page }) => {
+    test("a busca não cola o número da linha no código", async ({
+      request,
+    }) => {
       test.skip(
         process.env.E2E_SERVER === "dev",
         "o índice só existe no build",
       );
-      await page.goto(post);
-      const content = await page.evaluate(async (lang) => {
-        const path = "/pagefind/pagefind.js";
-        const pagefind = await import(/* @vite-ignore */ path);
-        const { results } = await pagefind.search(`quokka${lang}`);
-        return (await results[0].data()).content;
-      }, lang);
-      expect(content).toContain("const outro");
-      expect(content).not.toMatch(/\d\s*const/);
+      const doc = (await indexed(request, lang)).find(
+        (doc) => doc.url === post,
+      )!;
+      expect(doc.text).toContain("const outro");
+      expect(doc.text).not.toMatch(/\d\s*const/);
     });
 
     test("um post só de texto não é hidratado", async ({ page }) => {
@@ -700,7 +696,7 @@ export const HOME: Metadata = {
       const image = page.locator("article img[alt=Chart]");
       await expect(image).toHaveCSS("border-top-width", "0px");
       // Um # no texto tem a cara do título da página.
-      const title = page.locator("h1[data-pagefind-meta]");
+      const title = page.locator("main h1:not(article h1)");
       const heading = page.locator("article h1");
       for (const property of [
         "font-family",
@@ -836,14 +832,9 @@ export const HOME: Metadata = {
       });
     }
 
+    // No dev, o índice servido é o do último build.
     test("a busca encontra o post", async ({ page }) => {
-      test.skip(
-        process.env.E2E_SERVER === "dev",
-        "o índice do Pagefind só existe no build",
-      );
-      const ready = page.waitForResponse(/\/pagefind\/pagefind\..*\.pf_meta/);
       await page.goto(`/${lang}/search/`);
-      await ready;
       await page.locator(".search-container input").fill(`quokka${lang}`);
       await expect(
         page.locator(`.search-container a[href="${post}"]`),
@@ -1086,27 +1077,16 @@ for (const lang of ["en", "pt"] as const) {
   }
 }
 
-// O que o Pagefind guardou: os endereços achados e o texto de cada um.
-async function indexed(page: Page, query: string | null) {
-  return page.evaluate(async (query) => {
-    const path = "/pagefind/pagefind.js";
-    const pagefind = await import(/* @vite-ignore */ path);
-    const { results } = await pagefind.search(query);
-    return Promise.all(
-      results.map(async (result: { data(): Promise<object> }) => {
-        const data = (await result.data()) as {
-          url: string;
-          content: string;
-          excerpt: string;
-        };
-        return {
-          url: data.url,
-          content: data.content,
-          excerpt: data.excerpt,
-        };
-      }),
-    );
-  }, query);
+// O índice que o build gravou: o que a busca de um idioma conhece.
+async function indexed(request: APIRequestContext, lang: string) {
+  const response = await request.get(`/search/${lang}.json`);
+  expect(response.status()).toBe(200);
+  return (await response.json()) as {
+    url: string;
+    title: string;
+    description: string;
+    text: string;
+  }[];
 }
 
 for (const lang of ["en", "pt"] as const) {
@@ -1115,15 +1095,19 @@ for (const lang of ["en", "pt"] as const) {
 
     test("o código do projeto entra sem rótulos nem números", async ({
       page,
+      request,
     }) => {
-      await page.goto(`/${lang}/search/`);
-      const found = await indexed(page, "semTitulo");
-      const project = found.find(
-        (r) => r.url === `/${lang}/projects/project-1/`,
+      const url = `/${lang}/projects/project-1/`;
+      const project = (await indexed(request, lang)).find(
+        (r) => r.url === url,
       )!;
-      expect(project.content).toContain("const semTitulo = true;");
-      expect(project.content).toContain("bun install");
-      for (const text of [project.content, project.excerpt]) {
+      expect(project.text).toContain("const semTitulo = true;");
+      expect(project.text).toContain("bun install");
+      await page.goto(`/${lang}/search/`);
+      await page.locator(".search-container input").fill("semTitulo");
+      const card = page.locator(`.search-container a[href="${url}"]`);
+      await expect(card.locator("mark").first()).toBeVisible();
+      for (const text of [project.text, await card.innerText()]) {
         expect(text).not.toMatch(
           /copiar|copiado|\bcopy\b|copied|Copiar código|Copy code/i,
         );
@@ -1133,22 +1117,18 @@ for (const lang of ["en", "pt"] as const) {
     });
 
     test("o post começa pelo próprio texto, sem o que é da página", async ({
-      page,
+      request,
     }) => {
-      await page.goto(`/${lang}/search/`);
-      const [post] = await indexed(page, `quokka${lang}`);
-      expect(post.url).toBe(`/${lang}/blog/02-texto/`);
-      // O título continua pesquisável, e vem primeiro.
-      expect(post.content).toMatch(
-        new RegExp(`^Texto\\.? ${lang.toUpperCase()} Text with`),
-      );
-      expect(post.content).not.toMatch(/Voltar|\bBack\b|min\. |2024|©|tpougy/);
+      const url = `/${lang}/blog/02-texto/`;
+      const post = (await indexed(request, lang)).find((r) => r.url === url)!;
+      // O título continua pesquisável, à parte.
+      expect(post.title).toBe("Texto");
+      expect(post.text).toMatch(new RegExp(`^${lang.toUpperCase()} Text with`));
+      expect(post.text).not.toMatch(/Voltar|\bBack\b|min\. |2024|©|tpougy/);
     });
 
-    test("só posts e projetos são resultados", async ({ page }) => {
-      await page.goto(`/${lang}/search/`);
-      // null: todas as páginas do índice.
-      const urls = (await indexed(page, null)).map((r) => r.url);
+    test("só posts e projetos são resultados", async ({ request }) => {
+      const urls = (await indexed(request, lang)).map((r) => r.url);
       expect(urls.length).toBeGreaterThan(0);
       for (const url of urls) {
         expect(url).toMatch(new RegExp(`^/${lang}/(blog|projects)/[^/]+/$`));
@@ -1172,13 +1152,14 @@ function published(text: string) {
   );
 }
 
+// Quantos cartões a busca mostra, já terminada.
 async function searchCount(page: Page, lang: string, text: string) {
   await page.goto(`/${lang}/search/`);
-  return page.evaluate(async (text) => {
-    const path = "/pagefind/pagefind.js";
-    const pagefind = await import(/* @vite-ignore */ path);
-    return (await pagefind.search(text)).results.length;
-  }, text);
+  await page.locator(".search-container input").fill(text);
+  await expect(page.locator(`.search-container [role="status"]`)).toHaveText(
+    /result/i,
+  );
+  return page.locator(".search-container a[href]").count();
 }
 
 for (const lang of ["en", "pt"] as const) {

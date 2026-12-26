@@ -47,14 +47,95 @@ for (const lang of ["en", "pt"] as const) {
     });
 
     test("a busca encontra o post", async ({ page }) => {
-      const ready = page.waitForResponse(/\/pagefind\/pagefind\..*\.pf_meta/);
       await page.goto(`/${lang}/search/`);
-      await ready;
       await page.locator(".search-container input").fill("configuration");
       await expect(
         page.locator(`.search-container a[href="${post}"]`),
       ).toBeVisible();
     });
+
+    test("completar uma palavra do post nunca perde o resultado", async ({
+      page,
+      request,
+    }) => {
+      const docs: { url: string; title: string; text: string }[] = await (
+        await request.get(`/search/${lang}.json`)
+      ).json();
+      const { title, text } = docs.find((doc) => doc.url === post)!;
+      const all = [
+        ...new Set(
+          `${title} ${text}`.match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu),
+        ),
+      ];
+      const step = Math.max(1, all.length / 40);
+      const words = all.filter((_, i) => Math.floor(i % step) === 0);
+      expect(words.length).toBeGreaterThan(10);
+
+      const ready = page.waitForResponse(`**/search/${lang}.json`);
+      await page.goto(`/${lang}/search/`);
+      await ready;
+      const input = page.locator(".search-container input");
+      const card = page.locator(`.search-container a[href="${post}"]`);
+      // O índice já chegou: o primeiro resultado mostra que foi montado.
+      await input.fill(words[0]!);
+      await expect(card).toHaveCount(1);
+      for (const word of words) {
+        await input.fill("");
+        let typed = "";
+        for (const letter of word) {
+          await input.press(letter === " " ? "Space" : letter);
+          typed += letter;
+          // Sem esperar: a lista muda a cada tecla, e uma espera deixaria
+          // passar o cartão que sobrou da anterior.
+          expect(await card.count(), `${typed} (${word})`).toBe(1);
+        }
+      }
+    });
+
+    for (const [case_, pause] of [
+      ["depois da pausa", 450],
+      ["antes da pausa", 0],
+    ] as const) {
+      test(`voltar do post, aberto ${case_}, mantém a busca`, async ({
+        page,
+      }) => {
+        await page.goto(`/${lang}/search/`);
+        const input = page.locator(".search-container input");
+        const card = page.locator(`.search-container a[href="${post}"]`);
+        await input.fill("configuration");
+        await expect(card).toBeVisible();
+        await page.waitForTimeout(pause);
+        // Sem recarregar: a troca é do ClientRouter.
+        await page.evaluate(
+          () => ((window as unknown as { mesmo: boolean }).mesmo = true),
+        );
+        await card.click();
+        await expect(page).toHaveURL(post);
+        await expect(page.locator("article")).toBeVisible();
+        await expect(page.locator("html")).not.toHaveAttribute(
+          "data-astro-transition",
+        );
+        await page.goBack();
+        await expect(input).toHaveValue("configuration");
+        await expect(card).toBeVisible();
+        expect(new URL(page.url()).searchParams.get("q")).toBe("configuration");
+        expect(
+          await page.evaluate(
+            () => (window as unknown as { mesmo: boolean }).mesmo,
+          ),
+        ).toBe(true);
+
+        await expect(page.locator("html")).not.toHaveAttribute(
+          "data-astro-transition",
+        );
+        await page.reload();
+        await expect(input).toHaveValue("configuration");
+        await expect(card).toBeVisible();
+        await page.goForward();
+        await expect(page).toHaveURL(post);
+        await expect(page.locator("article")).toBeVisible();
+      });
+    }
 
     test("a imagem Open Graph do post existe", async ({ request }) => {
       const response = await request.get(
@@ -183,7 +264,7 @@ for (const { lang, file, home } of [
       );
       // Não há um endereço canônico para uma página que não existe.
       await expect(page.locator(`link[rel="canonical"]`)).toHaveCount(0);
-      await expect(page.locator("[data-pagefind-body]")).toHaveCount(0);
+      await expect(page.locator("[data-search-body]")).toHaveCount(0);
     });
 
     test("o seletor de idioma leva a uma página que existe", async ({
@@ -218,8 +299,9 @@ for (const lang of ["en", "pt"]) {
     page,
   }) => {
     await page.goto(`/${lang}/`);
-    await expect(
-      page.locator(`footer a[aria-label="GitHub"]`),
-    ).toHaveAttribute("href", "https://github.com/tpougy/blog");
+    await expect(page.locator(`footer a[aria-label="GitHub"]`)).toHaveAttribute(
+      "href",
+      "https://github.com/tpougy/blog",
+    );
   });
 }

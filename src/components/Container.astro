@@ -1,16 +1,14 @@
 ---
 type Props = {
-  pagefindBody?: boolean;
+  // Só o que está aqui entra na busca.
+  searchBody?: boolean;
 };
 
-const { pagefindBody: pagefindBody = false } = Astro.props;
-// O Pagefind só olha se o atributo existe: "false" também indexaria, por isso
-// ele sai só quando é verdadeiro.
+const { searchBody = false } = Astro.props;
 ---
 
 <div
-  data-pagefind-body={pagefindBody || undefined}
-  data-search-body={pagefindBody || undefined}
+  data-search-body={searchBody || undefined}
   class="mx-auto max-w-screen-md px-5"
 >
   <slot />

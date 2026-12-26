@@ -26,7 +26,6 @@ bun install
 | :------------------------------- | :------------------------------------------------------- |
 | `bun run dev`                    | Starts local dev server at `localhost:4321`              |
 | `bun run dev:network`            | Starts local dev server on local network                 |
-| `bun run dev:search`             | Full build + Pagefind + dev server (for search testing)  |
 | `bun run build`                  | Fetches the content and builds the site to `./dist/`     |
 | `bun run preview`                | Preview your build locally, before deploying             |
 | `bun run preview:network`        | Preview build on local network                           |

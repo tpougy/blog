@@ -312,7 +312,7 @@ for (const [lang, title, description] of [
 ]) {
   test.describe(`busca (${lang})`, () => {
     async function search(page: Page) {
-      const ready = page.waitForResponse(/\/pagefind\/pagefind\..*\.pf_meta/);
+      const ready = page.waitForResponse(`**/search/${lang}.json`);
       await page.goto(`/${lang}/search/`);
       await ready;
       await page.locator(".search-container input").fill("configuration");
@@ -532,138 +532,419 @@ for (const [lang, title, nickname, email, reply, badge] of [
   });
 }
 
-// Um Pagefind de mentira: o teste decide quando cada consulta, e os dados de
-// cada resultado, respondem.
-const fakePagefind = `
-  const pending = {};
-  const slow = {};
-  export async function init() {}
-  export function debouncedSearch(query) {
-    return new Promise((resolve) => (pending[query] = resolve));
-  }
-  const result = ({ id, name, wait }) => {
-    const data = {
-      url: "/pt/" + name + "/",
-      meta: { title: "Título " + name },
-      excerpt: "Trecho " + name,
-    };
-    return {
-      id,
-      data: () =>
-        wait
-          ? new Promise((resolve) => (slow[name] = () => resolve(data)))
-          : Promise.resolve(data),
-    };
-  };
-  window.fake = {
-    asked: (query) => query in pending,
-    answer: (query, cards) =>
-      pending[query](cards && { results: cards.map(result) }),
-    release: (name) => slow[name](),
-  };
-`;
+// Um índice controlado no lugar do de verdade.
+const doc = (name: string, text: string, extra: object = {}) => ({
+  url: `/pt/${name}/`,
+  title: `Título ${name}`,
+  description: `Descrição ${name}`,
+  text,
+  ...extra,
+});
+const DOCS = [
+  doc("um", "abacate maduro com configuração e repositório"),
+  doc("dois", "banana madura"),
+];
 
-type FakeCard = { id: string; name: string; wait?: boolean };
-type Fake = {
-  asked(query: string): boolean;
-  answer(query: string, cards: FakeCard[] | null): void;
-  release(name: string): void;
-};
+async function mockIndex(page: Page, docs: object[] = DOCS, lang = "pt") {
+  await page.route(`**/search/${lang}.json`, (route) =>
+    route.fulfill({ json: docs }),
+  );
+}
+
+// O índice que só chega quando o teste mandar.
+async function holdIndex(page: Page) {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/search/pt.json", async (route) => {
+    await held;
+    await route.fulfill({ json: DOCS });
+  });
+  return release;
+}
+
+const searchInput = (page: Page) => page.locator(".search-container input");
+const searchCards = (page: Page) => page.locator(".search-container a[href]");
+const searchStatus = (page: Page) =>
+  page.locator(`.search-container [role="status"]`);
+
+// Guarda cada aviso que aparecer, com o que estava no campo na hora.
+async function watchStatus(page: Page) {
+  await searchStatus(page).evaluate((status) => {
+    const w = window as unknown as { seen: [string, string][] };
+    w.seen = [];
+    const input = document.querySelector<HTMLInputElement>(
+      ".search-container input",
+    )!;
+    new MutationObserver(() => {
+      const text = status.textContent!.trim();
+      if (text) w.seen.push([input.value, text]);
+    }).observe(status, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+  });
+  return () =>
+    page.evaluate(
+      () => (window as unknown as { seen: [string, string][] }).seen,
+    );
+}
 
 test.describe("busca, ao mudar a consulta", () => {
-  const input = (page: Page) => page.locator(".search-container input");
-  const cards = (page: Page) => page.locator(".search-container a");
-
-  test.beforeEach(async ({ page }) => {
-    await page.route(/\/pagefind\/pagefind\.js/, (route) =>
-      route.fulfill({ contentType: "text/javascript", body: fakePagefind }),
-    );
+  async function open(page: Page, docs: object[] = DOCS) {
+    await mockIndex(page, docs);
+    const ready = page.waitForResponse("**/search/pt.json");
     await page.goto("/pt/search/");
-    await page.waitForFunction(() => "fake" in window);
+    await ready;
+  }
+
+  async function expectCard(page: Page, name: string, text: string) {
+    const card = searchCards(page);
+    await expect(card).toHaveCount(1);
+    await expect(card).toHaveAttribute("href", `/pt/${name}/`);
+    await expect(card.locator("b")).toHaveText(`Título ${name}`);
+    await expect(card).toContainText(text);
+  }
+
+  test("o cartão passa a ser o da consulta nova", async ({ page }) => {
+    await open(page);
+    await searchInput(page).fill("abacate");
+    await expectCard(page, "um", "abacate maduro");
+    await searchInput(page).fill("banana");
+    await expectCard(page, "dois", "banana madura");
+    await expect(searchCards(page)).not.toContainText("abacate");
   });
 
-  async function ask(page: Page, query: string) {
-    await input(page).fill(query);
-    await page.waitForFunction(
-      (query) => (window as unknown as { fake: Fake }).fake.asked(query),
-      query,
+  test("o cartão da mesma página é o mesmo, com o trecho novo", async ({
+    page,
+  }) => {
+    await open(page);
+    await searchInput(page).fill("aba");
+    await searchCards(page).evaluate((card) => (card.dataset.mesmo = ""));
+    await searchInput(page).fill("maduro");
+    await expect(searchCards(page)).toHaveAttribute("data-mesmo", "");
+    await expect(searchCards(page).locator("mark")).toHaveText("maduro");
+  });
+
+  test("os cartões mudam na hora, sem esperar o aviso", async ({ page }) => {
+    await open(page);
+    const now = await searchInput(page).evaluate(async (input) => {
+      (input as HTMLInputElement).value = "banana";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      await Promise.resolve();
+      return [...document.querySelectorAll(".search-container a[href]")].map(
+        (a) => a.getAttribute("href"),
+      );
+    });
+    expect(now).toEqual(["/pt/dois/"]);
+  });
+
+  test("com o campo vazio não sobram cartões nem aviso", async ({ page }) => {
+    await open(page);
+    await searchInput(page).fill("abacate");
+    await expect(searchStatus(page)).toHaveText("1 resultado");
+    await searchInput(page).fill("");
+    await expect(searchCards(page)).toHaveCount(0);
+    await expect(searchStatus(page)).toHaveText("");
+    await searchInput(page).fill("   ");
+    await page.waitForTimeout(450);
+    await expect(searchStatus(page)).toHaveText("");
+  });
+
+  test("o aviso espera a digitação parar", async ({ page }) => {
+    await open(page);
+    const seen = await watchStatus(page);
+    await searchInput(page).pressSequentially("maduro", { delay: 40 });
+    await expect(searchStatus(page)).toHaveText("1 resultado");
+    expect(await seen()).toEqual([["maduro", "1 resultado"]]);
+  });
+
+  test("o aviso de uma consulta anterior nunca fica à vista", async ({
+    page,
+  }) => {
+    await open(page);
+    await searchInput(page).fill("xyzw");
+    await expect(searchStatus(page)).toHaveText(
+      "Nenhum resultado para “xyzw”.",
     );
-  }
-
-  // A espera dá tempo de a página mudar, se for mudar.
-  const answer = (page: Page, query: string, result: FakeCard[] | null) =>
-    page.evaluate(
-      async ([query, result]) => {
-        (window as unknown as { fake: Fake }).fake.answer(query, result);
-        await new Promise((done) => setTimeout(done, 50));
-      },
-      [query, result] as const,
+    const seen = await watchStatus(page);
+    await searchInput(page).press("k");
+    await expect(searchStatus(page)).toHaveText("");
+    await expect(searchStatus(page)).toHaveText(
+      "Nenhum resultado para “xyzwk”.",
     );
+    for (const [value, text] of await seen()) {
+      expect(text).toContain(`“${value}”`);
+    }
+  });
 
-  async function expectCard(page: Page, name: string) {
-    await expect(cards(page)).toHaveCount(1);
-    await expect(cards(page)).toHaveAttribute("href", `/pt/${name}/`);
-    await expect(cards(page).locator("b")).toHaveText(`Título ${name}`);
-    await expect(cards(page)).toContainText(`Trecho ${name}`);
-  }
+  test("nada é pedido enquanto se digita", async ({ page }) => {
+    await open(page);
+    await page.waitForLoadState("networkidle");
+    const requests: string[] = [];
+    page.on("request", (request) => requests.push(request.url()));
+    await searchInput(page).pressSequentially("configuração");
+    await expect(searchStatus(page)).toHaveText("1 resultado");
+    expect(requests).toEqual([]);
+  });
 
-  for (const [case_, id] of [
-    ["de outra página", "b"],
-    ["da mesma página", "a"],
+  test("um texto com HTML no índice aparece como texto", async ({ page }) => {
+    const html = `<img src=x onerror="window.ferido=1">`;
+    await open(page, [
+      doc("um", `antes ${html} depois`, { title: `Título ${html}` }),
+    ]);
+    await searchInput(page).fill("onerror");
+    await expect(searchCards(page).locator("b")).toHaveText(`Título ${html}`);
+    await expect(searchCards(page)).toContainText(`antes ${html} depois`);
+    await expect(page.locator(".search-container img")).toHaveCount(0);
+  });
+
+  test("os termos são marcados sem partir a palavra", async ({ page }) => {
+    await open(page);
+    await searchInput(page).fill("config");
+    await expect(searchCards(page).locator("mark")).toHaveText("configuração");
+    await expect(searchCards(page)).toContainText(
+      "abacate maduro com configuração e repositório",
+    );
+  });
+
+  test("um termo no meio da palavra não ganha espaços", async ({ page }) => {
+    await open(page, [doc("um", "chama readFile agora")]);
+    await searchInput(page).fill("file");
+    await expect(searchCards(page).locator("mark")).toHaveText("File");
+    expect(await searchCards(page).locator("b").textContent()).toBe(
+      "Título um",
+    );
+    expect(await searchCards(page).locator("b + span").textContent()).toBe(
+      "chama readFile agora",
+    );
+  });
+});
+
+test.describe("busca, antes e depois de o índice chegar", () => {
+  test("o que se digita antes é pesquisado quando ele chega", async ({
+    page,
+  }) => {
+    const release = await holdIndex(page);
+    await page.goto("/pt/search/");
+    await searchInput(page).pressSequentially("banana");
+    // Nada que engane: nem "nenhum resultado", nem contagem.
+    await page.waitForTimeout(400);
+    await expect(searchStatus(page)).toHaveText("");
+    await expect(searchCards(page)).toHaveCount(0);
+    release();
+    await expect(searchCards(page)).toHaveAttribute("href", "/pt/dois/");
+    await expect(searchStatus(page)).toHaveText("1 resultado");
+  });
+
+  for (const [lang, message] of [
+    ["pt", "Carregando a busca..."],
+    ["en", "Loading the search..."],
   ]) {
-    test(`o cartão passa a ser o da consulta nova, ${case_}`, async ({
+    test(`${lang}: uma demora de mais de um segundo é avisada`, async ({
       page,
     }) => {
-      await ask(page, "um");
-      await answer(page, "um", [{ id: "a", name: "um" }]);
-      await expectCard(page, "um");
-      await ask(page, "dois");
-      await answer(page, "dois", [{ id, name: "dois" }]);
-      await expectCard(page, "dois");
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await page.route(`**/search/${lang}.json`, async (route) => {
+        await held;
+        await route.fulfill({ json: DOCS });
+      });
+      await page.goto(`/${lang}/search/`);
+      await searchInput(page).fill("banana");
+      await expect(searchStatus(page)).toHaveText(message);
+      release();
+      await expect(searchCards(page)).toHaveCount(1);
+      await expect(searchStatus(page)).not.toHaveText(message);
     });
   }
 
-  for (const [case_, late] of [
-    ["substituída (null)", null],
-    ["atrasada", [{ id: "a", name: "um" }]],
+  for (const [lang, message, retry] of [
+    ["pt", "Não foi possível carregar a busca.", "Tentar de novo"],
+    ["en", "Could not load the search.", "Try again"],
+  ]) {
+    for (const [case_, failure] of [
+      ["resposta de erro", { status: 500, body: "erro" }],
+      ["resposta que não é JSON", { status: 200, body: "<html>" }],
+      ["rede caída", null],
+    ] as const) {
+      test(`${lang}: ${case_} mostra o aviso, e dá para tentar de novo`, async ({
+        page,
+      }) => {
+        let fail = true;
+        await page.route(`**/search/${lang}.json`, (route) => {
+          if (!fail) return route.fulfill({ json: DOCS });
+          return failure ? route.fulfill(failure) : route.abort();
+        });
+        await page.goto(`/${lang}/search/`);
+        await expect(searchStatus(page)).toHaveText(message);
+        await searchInput(page).fill("banana");
+        await expect(searchStatus(page)).toHaveText(message);
+        const button = page.getByRole("button", { name: retry });
+        await expect(button).toHaveClass(/(^| )box( |$)/);
+        fail = false;
+        await button.click();
+        await expect(searchCards(page)).toHaveCount(1);
+        await expect(button).toHaveCount(0);
+        await expect(searchInput(page)).toBeFocused();
+      });
+    }
+  }
+});
+
+test.describe("busca, o aviso", () => {
+  const many = Array.from({ length: 25 }, (_, i) =>
+    doc(`p${String(i).padStart(2, "0")}`, "kiwi"),
+  );
+
+  for (const [lang, none, one, total, approximate] of [
+    [
+      "pt",
+      (q: string) => `Nenhum resultado para “${q}”.`,
+      "1 resultado",
+      "25 resultados",
+      (q: string) => `Nenhum resultado exato para “${q}”. Mostrando parecidos.`,
+    ],
+    [
+      "en",
+      (q: string) => `No results for “${q}”.`,
+      "1 result",
+      "25 results",
+      (q: string) => `No exact results for “${q}”. Showing similar ones.`,
+    ],
   ] as const) {
-    test(`uma resposta ${case_} não mexe nos resultados novos`, async ({
+    test(`${lang}: nenhum, um, mais de vinte e aproximado`, async ({
       page,
     }) => {
-      await ask(page, "um");
-      await ask(page, "dois");
-      await answer(page, "dois", [{ id: "b", name: "dois" }]);
-      await expectCard(page, "dois");
-      await answer(page, "um", late && [...late]);
-      await expectCard(page, "dois");
+      await mockIndex(page, [...many, ...DOCS], lang);
+      await page.goto(`/${lang}/search/`);
+      const status = searchStatus(page);
+      // Uma região só, que existe desde o começo.
+      await expect(status).toHaveCount(1);
+      await expect(status).toHaveText("");
+      await status.evaluate((e) => ((e as HTMLElement).dataset.mesma = ""));
+      // O texto da consulta aparece como texto, nunca como HTML.
+      await searchInput(page).fill("  <b>um</b> $&  ");
+      await expect(status).toHaveText(none("<b>um</b> $&"));
+      await expect(status.locator("b")).toHaveCount(0);
+      await searchInput(page).fill("!!!");
+      await expect(status).toHaveText(none("!!!"));
+      await searchInput(page).fill("banana");
+      await expect(status).toHaveText(one);
+      await searchInput(page).fill("kiwi");
+      await expect(status).toHaveText(total);
+      await expect(searchCards(page)).toHaveCount(20);
+      await searchInput(page).fill("bananna");
+      await expect(status).toHaveText(approximate("bananna"));
+      await expect(searchCards(page)).toHaveCount(1);
+      await expect(status).toHaveAttribute("data-mesma", "");
     });
   }
+});
 
-  test("uma resposta que chega com o campo vazio é ignorada", async ({
-    page,
-  }) => {
-    await ask(page, "um");
-    await answer(page, "um", [{ id: "a", name: "um" }]);
-    await ask(page, "dois");
-    await input(page).fill("");
-    await expect(cards(page)).toHaveCount(0);
-    await answer(page, "dois", [{ id: "b", name: "dois" }]);
-    await expect(cards(page)).toHaveCount(0);
+test.describe("busca, a consulta no endereço", () => {
+  const state = (page: Page) =>
+    page.evaluate(() => ({
+      length: history.length,
+      state: history.state as { index: number; sequence: string },
+    }));
+
+  test("?q= preenche o campo e pesquisa", async ({ page }) => {
+    await mockIndex(page);
+    await page.goto("/pt/search/?q=banana+madura");
+    await expect(searchInput(page)).toHaveValue("banana madura");
+    await expect(searchCards(page)).toHaveAttribute("href", "/pt/dois/");
+    await expect(searchStatus(page)).toHaveText("1 resultado");
   });
 
-  test("dados atrasados da consulta velha não voltam ao cartão", async ({
+  test("segue a digitação, sem criar entradas no histórico", async ({
     page,
   }) => {
-    await ask(page, "um");
-    await answer(page, "um", [{ id: "a", name: "um", wait: true }]);
-    await ask(page, "dois");
-    await answer(page, "dois", [{ id: "a", name: "dois" }]);
-    await expectCard(page, "dois");
-    await page.evaluate(async () => {
-      (window as unknown as { fake: Fake }).fake.release("um");
-      await new Promise((done) => setTimeout(done, 50));
+    await mockIndex(page);
+    await page.goto("/pt/search/");
+    await expect(searchInput(page)).toBeVisible();
+    const before = await state(page);
+    expect(before.state.index).toBeDefined();
+    await searchInput(page).pressSequentially("ação & #1");
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get("q"))
+      .toBe("ação & #1");
+    const after = await state(page);
+    expect(after.length).toBe(before.length);
+    // O estado é o do roteador do Astro, que o voltar usa.
+    expect(after.state.index).toBe(before.state.index);
+    expect(after.state.sequence).toBe(before.state.sequence);
+    await searchInput(page).fill("");
+    await expect.poll(() => new URL(page.url()).search).toBe("");
+  });
+
+  test("o endereço só muda quando a digitação para", async ({ page }) => {
+    await mockIndex(page);
+    await page.goto("/pt/search/");
+    await expect(searchInput(page)).toBeVisible();
+    await page.evaluate(() => {
+      const w = window as unknown as { writes: number };
+      w.writes = 0;
+      const replace = history.replaceState.bind(history);
+      history.replaceState = (...args) => {
+        w.writes++;
+        replace(...args);
+      };
     });
-    await expectCard(page, "dois");
+    await searchInput(page).pressSequentially("configuração", { delay: 30 });
+    await expect.poll(() => new URL(page.url()).search).not.toBe("");
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { writes: number }).writes,
+      ),
+    ).toBe(1);
+  });
+
+  test("um replaceState que falha não quebra a busca", async ({ page }) => {
+    await mockIndex(page);
+    await page.goto("/pt/search/");
+    await expect(searchInput(page)).toBeVisible();
+    await page.evaluate(() => {
+      history.replaceState = () => {
+        throw new DOMException("demais", "SecurityError");
+      };
+    });
+    await searchInput(page).fill("abacate");
+    await page.waitForTimeout(450);
+    await searchInput(page).fill("banana");
+    await expect(searchCards(page)).toHaveAttribute("href", "/pt/dois/");
+    await expect(searchStatus(page)).toHaveText("1 resultado");
+  });
+
+  test("o link da busca no cabeçalho começa outra, e o voltar traz a anterior", async ({
+    page,
+  }) => {
+    await mockIndex(page);
+    await page.goto("/pt/search/");
+    await searchInput(page).fill("banana");
+    await page.locator(`header a[href="/pt/search/"]`).click();
+    await expect(searchInput(page)).toHaveValue("");
+    await expect.poll(() => new URL(page.url()).search).toBe("");
+    await expect(page.locator("html")).not.toHaveAttribute(
+      "data-astro-transition",
+    );
+    await page.goBack();
+    await expect(searchInput(page)).toHaveValue("banana");
+    await expect(searchCards(page)).toHaveAttribute("href", "/pt/dois/");
+  });
+
+  test("voltar antes da pausa não muda o endereço de destino", async ({
+    page,
+  }) => {
+    await mockIndex(page);
+    await page.goto("/pt/");
+    await page.locator(`header a[href="/pt/search/"]`).click();
+    await expect(searchInput(page)).toBeVisible();
+    await searchInput(page).fill("banana");
+    await page.goBack();
+    await expect(searchInput(page)).toHaveCount(0);
+    await page.waitForTimeout(450);
+    await expect(page).toHaveURL(/\/pt\/$/);
   });
 });
 
@@ -785,7 +1066,9 @@ test.describe(".press nas bordas", () => {
     for (const [edge, [x, y]] of Object.entries(points)) {
       await page.mouse.move(0, 0);
       await page.waitForTimeout(150);
-      const before = await target.evaluate((e) => e.getAttribute("data-clicks"));
+      const before = await target.evaluate((e) =>
+        e.getAttribute("data-clicks"),
+      );
       await tremble(page, x, y);
       await page.mouse.down();
       await page.mouse.up();
@@ -891,9 +1174,10 @@ test("um .press dentro do texto não tem o sublinhado dos links", async ({
     link.textContent = "botão no texto";
     article.prepend(link);
   });
-  await expect(
-    page.getByRole("link", { name: "botão no texto" }),
-  ).toHaveCSS("text-decoration-line", "none");
+  await expect(page.getByRole("link", { name: "botão no texto" })).toHaveCSS(
+    "text-decoration-line",
+    "none",
+  );
 });
 
 for (const [lang, title] of [
@@ -972,66 +1256,3 @@ for (const [lang, comment_, reply, replyField, send, nickname, sent] of [
     expect(posted).toBe(1);
   });
 }
-
-test.describe("busca sem resultados", () => {
-  test.beforeEach(async ({ page }) => {
-    await page.route(/\/pagefind\/pagefind\.js/, (route) =>
-      route.fulfill({ contentType: "text/javascript", body: fakePagefind }),
-    );
-  });
-
-  for (const [lang, message] of [
-    ["pt", (q: string) => `Nenhum resultado para “${q}”.`],
-    ["en", (q: string) => `No results for “${q}”.`],
-  ] as const) {
-    test(`${lang}: o aviso só aparece quando a busca termina vazia`, async ({
-      page,
-    }) => {
-      await page.goto(`/${lang}/search/`);
-      await page.waitForFunction(() => "fake" in window);
-      const input = page.locator(".search-container input");
-      const status = page.locator(`.search-container [role="status"]`);
-      const ask = async (query: string) => {
-        await input.fill(query);
-        await page.waitForFunction(
-          (q) => (window as unknown as { fake: Fake }).fake.asked(q),
-          query,
-        );
-      };
-      const answer = (query: string, result: FakeCard[] | null) =>
-        page.evaluate(
-          async ([query, result]) => {
-            (window as unknown as { fake: Fake }).fake.answer(query, result);
-            await new Promise((done) => setTimeout(done, 50));
-          },
-          [query, result] as const,
-        );
-
-      await expect(status).toHaveCount(1);
-      await expect(status).toHaveText("");
-      // Carregando: ainda nada.
-      await ask("<b>um</b> $&");
-      await expect(status).toHaveText("");
-      await answer("<b>um</b> $&", []);
-      // O texto da consulta aparece como texto, nunca como HTML.
-      await expect(status).toHaveText(message("<b>um</b> $&"));
-      await expect(status.locator("b")).toHaveCount(0);
-      // Ao digitar de novo, o aviso sai antes de a resposta chegar.
-      await input.fill("dois");
-      await expect(status).toHaveText("");
-      await ask("dois");
-      await answer("dois", [{ id: "b", name: "dois" }]);
-      await expect(page.locator(".search-container a")).toHaveCount(1);
-      await expect(status).toHaveText("");
-      // Uma resposta substituída não conta como vazia.
-      await ask("três");
-      await answer("três", null);
-      await expect(status).toHaveText("");
-      await ask("quatro");
-      await answer("quatro", []);
-      await expect(status).toHaveText(message("quatro"));
-      await input.fill("");
-      await expect(status).toHaveText("");
-    });
-  }
-});

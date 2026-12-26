@@ -1,8 +1,0 @@
-# Lido pelo `bun pagefind`. Os números de linha dos blocos de código dos posts
-# entrariam colados na primeira palavra de cada linha ("1export"). Nos blocos
-# dos projetos sobram também os rótulos do botão e o texto do leitor de tela.
-exclude_selectors:
-  - "pre.twinkleplop .ln"
-  - ".expressive-code .copy"
-  - ".expressive-code .gutter"
-  - ".expressive-code .sr-only"

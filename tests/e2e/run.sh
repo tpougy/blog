@@ -43,7 +43,6 @@ else
   bun astro sync --force
   # Como o build.sh faz com uma pasta local, o autor vê os rascunhos.
   SHOW_DRAFTS=true bun astro build --force
-  bun pagefind --site dist
 fi
 
 bunx playwright test posts.spec.ts site.spec.ts style.spec.ts

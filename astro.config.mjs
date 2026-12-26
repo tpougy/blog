@@ -6,7 +6,6 @@ import icon from "astro-icon";
 import svelte from "@astrojs/svelte";
 import { astroExpressiveCode } from "astro-expressive-code";
 import { pluginLineNumbers } from "@expressive-code/plugin-line-numbers";
-import pagefind from "astro-pagefind";
 import { pluginCodeOutput } from "@fujocoded/expressive-code-output";
 import react from "@astrojs/react";
 import mdsvexPosts from "./src/mdsvex/integration.ts";
@@ -40,7 +39,7 @@ export default defineConfig({
     pluginLineNumbers(),
     mdx(),
     sitemap({ filter: (page) => !page.endsWith("/404/") }),
-    // Antes do pagefind, que lê o dist/ pronto.
+    // Antes do índice da busca, que lê o dist/ pronto.
     localized404(),
     searchIndex(),
     svelte({ extensions: [".svelte", ".svx"] }),
@@ -52,26 +51,6 @@ export default defineConfig({
       },
     }),
     react(),
-    // O mesmo que o pagefind.yml faz para o `bun pagefind` do build.sh: sem
-    // isto, o índice gerado aqui sobraria no dist/ com os números de linha.
-    pagefind({
-      indexConfig: {
-        excludeSelectors: [
-          "pre.twinkleplop .ln",
-          ".expressive-code .copy",
-          ".expressive-code .gutter",
-          ".expressive-code .sr-only",
-        ],
-      },
-    }),
   ],
-  vite: {
-    plugins: [],
-    build: {
-      rollupOptions: {
-        external: ["/pagefind/pagefind.js?url"],
-      },
-    },
-  },
   output: "static",
 });
