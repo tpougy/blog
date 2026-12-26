@@ -43,25 +43,16 @@ type Props = CollectionEntry<"posts">;
   enableComments={true}
 >
   <Container pagefindBody={true}>
-    <div>
-      <BackToPrev href=`/${lang}/blog`> Back to blog </BackToPrev>
+    <div class="mb-[34px]">
+      <BackToPrev href={`/${lang}/blog`} />
     </div>
-    <div class="my-10 space-y-1">
-      <div class="flex items-center gap-1.5">
-        <div class="font-base text-sm">
-          <FormattedDate date={post.data.date} lang={lang} />
-        </div>
-        &bull;
-        <div class="font-base text-sm">
-          {readingTime(post.body, lang)}
-        </div>
+    <div class="mb-[34px]">
+      <div class="mb-2.5 flex flex-wrap items-center gap-x-1.5 text-soft">
+        <FormattedDate date={post.data.date} lang={lang} />
+        &middot;
+        <span>{readingTime(post.body, lang)}</span>
       </div>
-      <div
-        data-pagefind-meta="title"
-        class="font-serif text-2xl font-semibold text-black dark:text-white"
-      >
-        {post.data.title}
-      </div>
+      <h1 data-pagefind-meta="title">{post.data.title}</h1>
     </div>
     <article>
       <PostBody id={page.id} body={page.body ?? ""} />

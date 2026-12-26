@@ -5,17 +5,27 @@ type Props = {
   href: string;
   external?: boolean;
   underline?: boolean;
+  class?: string;
+  "aria-label"?: string;
+  "aria-current"?: "page";
 };
 
-const { href, external, underline = true, ...rest } = Astro.props;
+const {
+  href,
+  external,
+  underline = true,
+  class: className,
+  ...rest
+} = Astro.props;
 ---
 
 <a
   href={href}
   target={external ? "_blank" : "_self"}
   class={cn(
-    "inline-block decoration-black dark:decoration-white text-current hover:text-black hover:dark:text-white",
-    underline && "underline underline-offset-2",
+    "inline-block text-strong decoration-accent decoration-2 underline-offset-4",
+    underline && "underline hover:bg-accent hover:text-black",
+    className,
   )}
   {...rest}
 >

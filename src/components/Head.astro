@@ -66,6 +66,9 @@ const isGeneratedOgImage =
 
 <script>
   import type { TransitionBeforeSwapEvent } from "astro:transitions/client";
+  // O Safari do iOS só aplica :active se houver um ouvinte de toque. Este script
+  // roda uma vez só, e o document é o mesmo entre as transições.
+  document.addEventListener("touchstart", () => {}, { passive: true });
   document.addEventListener("astro:before-swap", (e) =>
     [
       ...(e as TransitionBeforeSwapEvent).newDocument.head.querySelectorAll(

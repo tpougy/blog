@@ -25,33 +25,29 @@ const projects = (await getCollection("projects"))
 
 <PageLayout title={HOME.TITLE} description={HOME.DESCRIPTION}>
   <Container>
-    <h2 class="font-semibold text-black dark:text-white">
-      Bem vindo ao meu Blog!
-    </h2>
-    <div class="space-y-16">
+    <h1 class="mb-5">Bem vindo ao meu Blog!</h1>
+    <div class="space-y-[52px]">
       <!-- Intro -->
       <section>
-        <article class="space-y-4">
-          <p class="text-justify">
+        <div class="space-y-4">
+          <p>
             Aqui neste espaço, o foco é explorar programação, engenharia de
             software e outras curiosidades tech (cof cof dicas de Excel).
           </p>
-          <p class="text-justif">
+          <p>
             Comentários, sugestões de assuntos e feedbacks para o blog são super
             bem-vindos!
           </p>
-        </article>
+        </div>
       </section>
 
       <!-- Blog -->
-      <section class="space-y-6">
+      <section class="space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-y-2">
-          <h5 class="font-semibold text-black dark:text-white">
-            Últimos posts
-          </h5>
+          <h2 class="font-bold text-strong">Últimos posts</h2>
           <Link href=`/${lang}/blog`> Ver todos os posts </Link>
         </div>
-        <ul class="flex flex-col gap-4">
+        <ul class="flex flex-col gap-[18px]">
           {
             blog.map((post) => (
               <li>
@@ -63,14 +59,12 @@ const projects = (await getCollection("projects"))
       </section>
 
       <!-- Projects -->
-      <section class="space-y-6">
+      <section class="space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-y-2">
-          <h5 class="font-semibold text-black dark:text-white">
-            Últimos projetos
-          </h5>
+          <h2 class="font-bold text-strong">Últimos projetos</h2>
           <Link href=`/${lang}/projects`> Ver mais </Link>
         </div>
-        <ul class="flex flex-col gap-4">
+        <ul class="flex flex-col gap-[18px]">
           {
             projects.map((project) => (
               <li>
@@ -83,15 +77,15 @@ const projects = (await getCollection("projects"))
 
       <!-- Social -->
       <section class="space-y-4">
-        <h5 class="font-semibold text-black dark:text-white">Contato</h5>
-        <article class="space-y-4">
-          <p class="text-justify">
+        <h2 class="font-bold text-strong">Contato</h2>
+        <div class="space-y-4">
+          <p>
             Meu nome é Thomaz Pougy, sou engenheiro da computação e apaixonado
             por tecnologia e ciência. Se você quer entrar em contato comigo por
             algum motivo fique à vontade para entrar em contato por uma rede
             social ou e-mail.
           </p>
-        </article>
+        </div>
         <ul class="flex flex-wrap gap-2">
           {
             SOCIALS.map((SOCIAL) => (

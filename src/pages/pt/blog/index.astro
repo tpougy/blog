@@ -4,54 +4,39 @@ import ArrowCard from "@components/ArrowCard.astro";
 import Container from "@components/Container.astro";
 import { BLOG } from "@consts";
 import PageLayout from "@layouts/PageLayout.astro";
-import { type CollectionEntry, getCollection } from "astro:content";
+import { postsByYear } from "@lib/utils";
+import { getCollection } from "astro:content";
 import { getLangFromSlug, getLangFromUrl } from "../../../i18n/utils";
 
 const url = Astro.url;
 const lang = getLangFromUrl(url); // Detecta o idioma da URL
 
-// Filtra os posts da coleção de acordo com o idioma
-const posts = (await getCollection("posts"))
-  .filter((post) => !post.data.draft && getLangFromSlug(post.id) === lang)
-  .reduce((acc: { [year: string]: CollectionEntry<"posts">[] }, post) => {
-    const year = post.data.date.getFullYear().toString();
-    if (!acc[year]) {
-      acc[year] = [];
-    }
-    acc[year].push(post);
-    return acc;
-  }, {});
-
-// Ordena os anos para exibição
-const years = Object.keys(posts).sort((a, b) => parseInt(b) - parseInt(a));
+// Os posts do idioma, agrupados por ano
+const years = postsByYear(
+  (await getCollection("posts")).filter(
+    (post) => !post.data.draft && getLangFromSlug(post.id) === lang,
+  ),
+);
 ---
 
 <PageLayout title={BLOG.TITLE} description={BLOG.DESCRIPTION}>
   <Container>
-    <div class="space-y-10">
-      <div class="font-serif font-semibold text-black dark:text-white">
-        Blog
-      </div>
-      <div class="space-y-4">
-        {
-          years.map((year) => (
-            <section class="space-y-4">
-              <div class="font-serif font-semibold text-black dark:text-white">
-                {year}
-              </div>
-              <div>
-                <ul class="flex flex-col gap-4">
-                  {posts[year].map((post) => (
-                    <li>
-                      <ArrowCard entry={post} />
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </section>
-          ))
-        }
-      </div>
+    <h1 class="mb-5">Blog</h1>
+    <div class="space-y-[52px]">
+      {
+        years.map(({ year, posts }) => (
+          <section class="space-y-4">
+            <h2 class="font-bold text-strong">{year}</h2>
+            <ul class="flex flex-col gap-[18px]">
+              {posts.map((post) => (
+                <li>
+                  <ArrowCard entry={post} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
+      }
     </div>
   </Container>
 </PageLayout>

@@ -16,6 +16,11 @@ export const ui = {
     "header.blog": "blog",
     "header.projects": "projects",
 
+    "nav.back": "Back",
+    "nav.back_to_top": "Back to top",
+
+    "search.title": "Search",
+
     "search.placeholder": "Search...",
 
     "content.reading_time": "min. read",
@@ -44,6 +49,11 @@ export const ui = {
   pt: {
     "header.blog": "blog",
     "header.projects": "projetos",
+
+    "nav.back": "Voltar",
+    "nav.back_to_top": "Voltar ao topo",
+
+    "search.title": "Busca",
 
     "search.placeholder": "Buscar...",
 

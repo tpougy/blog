@@ -86,7 +86,98 @@ test.describe("sem JavaScript", () => {
   }
 });
 
-// Nenhuma página usa .press ainda: o teste põe um elemento seu.
+for (const route of routes) {
+  test(`${route} tem um só h1, em Cooper*`, async ({ page }) => {
+    await page.goto(route);
+    const h1 = page.locator("h1");
+    await expect(h1).toHaveCount(1);
+    await expect(h1).toHaveCSS("font-family", /^"?Cooper\*/);
+  });
+
+  // A seção é o segundo trecho do endereço; o início não é uma delas.
+  const [, lang, section] = route.split("/");
+  test(`${route} marca a seção atual no cabeçalho`, async ({ page }) => {
+    await page.goto(route);
+    const current = page.locator(`header a[aria-current="page"]`);
+    if (!section) {
+      await expect(current).toHaveCount(0);
+      return;
+    }
+    await expect(current).toHaveCount(1);
+    await expect(current).toHaveAttribute("href", `/${lang}/${section}/`);
+    await expect(current).toHaveCSS("text-decoration-line", "underline");
+  });
+}
+
+test("o título da página inicial é a saudação", async ({ page }) => {
+  await page.goto("/pt/");
+  await expect(page.locator("h1")).toHaveText("Bem vindo ao meu Blog!");
+});
+
+for (const [lang, back, top] of [
+  ["pt", "Voltar", "Voltar ao topo"],
+  ["en", "Back", "Back to top"],
+]) {
+  for (const path of ["blog/01-getting-started/", "projects/project-1/"]) {
+    test(`/${lang}/${path} tem os botões no próprio idioma`, async ({
+      page,
+    }) => {
+      await page.goto(`/${lang}/${path}`);
+      await expect(
+        page.getByRole("link", { name: back, exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: top, exact: true }),
+      ).toHaveCount(1);
+    });
+  }
+
+  test(`${lang}: o cabeçalho cabe em uma linha a 360px`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto(`/${lang}/`);
+    await page.evaluate(() => document.fonts.ready);
+    const centres = await page.locator("header a").evaluateAll((links) =>
+      links.map((link) => {
+        const box = link.getBoundingClientRect();
+        return box.top + box.height / 2;
+      }),
+    );
+    // Nome, idioma, busca, blog e projetos.
+    expect(centres).toHaveLength(5);
+    expect(Math.max(...centres) - Math.min(...centres)).toBeLessThanOrEqual(4);
+  });
+}
+
+for (const route of ["/pt/", "/pt/blog/", "/en/projects/"]) {
+  test(`${route}: uma palavra enorme no cartão não alarga a página`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto(route);
+    await page.evaluate(() => document.fonts.ready);
+    const title = page.locator("main li a.box b").first();
+    await title.evaluate((b) => (b.textContent = "a".repeat(80)));
+    const size = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      inner: window.innerWidth,
+    }));
+    expect(size.scroll).toBeLessThanOrEqual(size.inner);
+  });
+}
+
+// Os comentários ficam no <footer>: só a barra final tem fundo liso.
+test("o quadriculado passa por trás dos comentários", async ({ page }) => {
+  await page.goto("/pt/blog/01-getting-started/");
+  const clear = "rgba(0, 0, 0, 0)";
+  await expect(page.locator("footer")).toHaveCSS("background-color", clear);
+  const bar = page.locator("footer > div", {
+    has: page.getByRole("button", { name: "Light theme" }),
+  });
+  await expect(bar).not.toHaveCSS("background-color", clear);
+  await expect(bar).toHaveCSS("border-top-width", "2px");
+});
+
+// O teste põe um .press seu, que não navega.
 async function addPress(page: Page) {
   await page.goto("/pt/");
   await page.evaluate(() => {

@@ -2,39 +2,64 @@
 import Container from "@components/Container.astro";
 import Link from "@components/Link.astro";
 import { SITE } from "@consts";
-import { Icon } from "astro-icon/components";
 import { getLangFromUrl, useTranslations } from "../i18n/utils";
 import LanguagePicker from "./LanguagePicker.astro";
 
 const lang = getLangFromUrl(Astro.url);
 const t = useTranslations(lang);
+
+// A seção é o segundo trecho do endereço: /pt/blog/slug/ é "blog".
+const section = Astro.url.pathname.split("/")[2];
+const current = (name: string) => (section === name ? "page" : undefined);
+
+const item =
+  "py-2.5 hover:bg-accent hover:text-black aria-[current=page]:underline";
 ---
 
-<header>
+<header class="fixed left-0 right-0 top-0 z-50 border-b-2 border-strong bg-bg">
   <Container>
-    <div class="flex flex-wrap justify-between gap-y-2">
-      <Link href=`/${lang}` underline={false}>
-        <div class="font-serif text-lg font-semibold">
-          {SITE.NAME}
-        </div>
+    <div class="flex h-[62px] items-center justify-between gap-x-4">
+      <Link
+        href={`/${lang}`}
+        underline={false}
+        class="font-display text-[27px] font-black leading-none"
+      >
+        {SITE.NAME}
       </Link>
-      <div class="ml-4 mt-0.5">
-        <LanguagePicker />
-      </div>
 
-      <nav class="ml-auto mt-0.5 flex gap-1">
-        <div class="mr-6 mt-0.5">
-          <Link href=`/${lang}/search/`>
-            <Icon name="line-md:search" size={20} />
-          </Link>
-        </div>
-        <Link href=`/${lang}/blog/`>
+      <nav class="flex items-center gap-[clamp(11px,3.4vw,18px)]">
+        <LanguagePicker class={`uppercase ${item}`} />
+        <Link
+          href={`/${lang}/search/`}
+          underline={false}
+          class={item}
+          aria-label={t("search.title")}
+          aria-current={current("search")}
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            class="h-[22px] w-5 fill-none stroke-current stroke-[2.5]"
+            aria-hidden="true"
+          >
+            <circle cx="10" cy="10" r="6"></circle>
+            <path d="M15 15l6 6"></path>
+          </svg>
+        </Link>
+        <Link
+          href={`/${lang}/blog/`}
+          underline={false}
+          class={item}
+          aria-current={current("blog")}
+        >
           {t("header.blog")}
         </Link>
-        <span>
-          {`/`}
-        </span>
-        <Link href=`/${lang}/projects/`>
+        <Link
+          href={`/${lang}/projects/`}
+          underline={false}
+          class={item}
+          aria-current={current("projects")}
+        >
           {t("header.projects")}
         </Link>
       </nav>

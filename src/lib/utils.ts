@@ -6,6 +6,24 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+// Anos e posts do mais novo ao mais antigo.
+export function postsByYear<T extends { data: { date: Date } }>(posts: T[]) {
+  const sorted = [...posts].sort(
+    (a, b) => b.data.date.valueOf() - a.data.date.valueOf(),
+  );
+  const years: { year: number; posts: T[] }[] = [];
+  for (const post of sorted) {
+    const year = post.data.date.getFullYear();
+    const last = years.at(-1);
+    if (last?.year === year) {
+      last.posts.push(post);
+    } else {
+      years.push({ year, posts: [post] });
+    }
+  }
+  return years;
+}
+
 // Um arquivo sem corpo chega sem `body` na coleção.
 export function readingTime(
   html: string | undefined = "",

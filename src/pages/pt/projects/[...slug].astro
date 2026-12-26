@@ -40,28 +40,19 @@ const { Content } = await render(project);
 
 <PageLayout title={project.data.title} description={project.data.description}>
   <Container pagefindBody={true}>
-    <div>
-      <BackToPrev href=`/${lang}/projects`> Back to projects </BackToPrev>
+    <div class="mb-[34px]">
+      <BackToPrev href={`/${lang}/projects`} />
     </div>
-    <div class="my-10 space-y-1">
-      <div class="flex items-center gap-1.5">
-        <div class="font-base text-sm">
-          <FormattedDate date={project.data.date} lang={lang} />
-        </div>
-        &bull;
-        <div class="font-base text-sm">
-          {readingTime(project.body, lang)}
-        </div>
+    <div class="mb-[34px]">
+      <div class="mb-2.5 flex flex-wrap items-center gap-x-1.5 text-soft">
+        <FormattedDate date={project.data.date} lang={lang} />
+        &middot;
+        <span>{readingTime(project.body, lang)}</span>
       </div>
-      <div
-        data-pagefind-meta="title"
-        class="font-serif text-2xl font-semibold text-black dark:text-white"
-      >
-        {project.data.title}
-      </div>
+      <h1 data-pagefind-meta="title">{project.data.title}</h1>
       {
         (project.data.demoURL || project.data.repoURL) && (
-          <nav class="flex gap-1">
+          <nav class="mt-5 flex gap-1">
             {project.data.demoURL && (
               <Link href={project.data.demoURL} external>
                 demo
