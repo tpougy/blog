@@ -1,94 +1,76 @@
 <script>
-  import { defaultLang } from "@i18n/ui";
-  import { format_locale_date } from "@i18n/utils";
-
+  // O Satori só lê estilos inline, e só parte do CSS. Sem data e sem nome (a
+  // imagem padrão do site), o título fica sozinho no meio da caixa.
   let {
-    title = "",
-    date = new Date(),
+    size,
+    lines,
+    date = "",
     author = "",
-    lang = defaultLang,
+    bg,
+    box,
+    ink,
+    strong,
+    soft,
+    accent,
+    grid,
   } = $props();
 
-  let formattedDate = $derived(format_locale_date(date, lang));
+  let alone = $derived(!date && !author);
 </script>
 
-<!-- Container Principal - Apenas Estilos Inline -->
-<!-- Styles: dark: zinc-900 | Fonte base -->
 <div
   style="
-    height: 100%;
-    width: 100%;
     display: flex;
-    background-color: #18181B;
-    font-family: 'Poppins', sans-serif;
+    width: 100%;
+    height: 100%;
+    padding: 48px 64px 64px 48px;
+    background-color: {bg};
+    background-image: linear-gradient(to right, {grid} 2px, transparent 2px), linear-gradient(to bottom, {grid} 2px, transparent 2px);
+    background-size: 52px 52px;
+    font-family: 'Commit Mono';
   "
 >
-  <!-- Container de Padding -->
-  <!-- Styles: Padding do tutorial | Corrigido de alignItem -->
+  <!-- A folga à direita do título é para as reticências do line-clamp, que o
+       Satori desenha para fora da largura numa palavra sem fim. -->
   <div
     style="
-      padding: 40px;
       display: flex;
+      flex-direction: column;
+      justify-content: {alone ? 'center' : 'space-between'};
+      align-items: {alone ? 'center' : 'stretch'};
       width: 100%;
       height: 100%;
-      justify-content: center;
-      align-items: stretch;
+      padding: 56px;
+      background-color: {box};
+      border: 6px solid {strong};
+      box-shadow: 16px 16px 0 {accent};
     "
   >
-    <!-- Caixa de Conteúdo Principal (com borda e sombra) -->
-    <!-- Styles: dark: gray-600 | dark: gray-800 | Padding do tutorial -->
-     <!-- 1F2937 -->
     <div
       style="
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        border: 1px solid #4B5563;
-        box-shadow: 5px 5px 0px #1F2937;
-        width: 100%;
-        height: 100%;
-        padding: 40px;
-        background-image: radial-gradient(circle at 25px 25px, #333337 2%, transparent 0%), radial-gradient(circle at 75px 75px, #333337 2%, transparent 0%);
-        background-size: 120px 120px;
+        display: block;
+        padding-right: {alone ? 0 : 48}px;
+        line-clamp: {lines};
+        word-break: break-word;
+        font-family: 'Cooper';
+        font-weight: 900;
+        font-size: {size}px;
+        line-height: 1.1;
+        color: {strong};
       "
     >
-      <!-- Seção do Título -->
-      <!-- Styles: Tamanho do tutorial | Peso do tutorial | Altura de linha do tutorial | Padding do tutorial | dark: gray-50 (white) | Fonte do título -->
-      <div
-        style="
-          font-size: 44px;
-          font-weight: 900;
-          line-height: 3rem;
-          padding: 10px 0 50px 0;
-          color: #F9FAFB;
-          flex: 1;
-          display: flex;
-          font-family: 'DM Serif Display', serif;
-        "
-      >
-        {title}
-      </div>
-
-      <!-- Seção do Rodapé (Data e Autor) -->
-      <!-- Styles: Tamanho do tutorial | Peso do tutorial | dark: gray-50 (white) -->
-      <div
-        style="
-          font-size: 30px;
-          font-weight: 300;
-          color: #F9FAFB;
-          display: flex;
-          flex-direction: row;
-          justify-content: space-between;
-          align-items: center;
-        "
-      >
-        <!-- Data Formatada -->
-        <div>{formattedDate}</div>
-        <!-- Nome do Autor (Fixo) -->
-        <div style="display: flex; align-items: center;">
-          <span style="margin-right: 16px;">{author}</span>
-        </div>
-      </div>
+      __titulo__
+    </div>
+    <div
+      style="
+        display: {alone ? 'none' : 'flex'};
+        justify-content: space-between;
+        font-size: 30px;
+        line-height: 40px;
+      "
+    >
+      <div style="display: flex; color: {soft};">{date}</div>
+      <div style="display: flex; font-weight: 700; color: {ink};">{author}</div>
     </div>
   </div>
 </div>
