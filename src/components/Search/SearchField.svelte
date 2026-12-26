@@ -168,7 +168,11 @@
       if (!history.state) {
         // Um # escrito à mão cria uma entrada sem o estado do roteador, e ele
         // não saberia voltar a ela.
-        history.replaceState(routerState, "");
+        try {
+          history.replaceState(routerState, "");
+        } catch {
+          // O Safari limita as chamadas: a busca segue sem isso.
+        }
       }
       if (entryKey() === entry && location.hash === hash) return;
       entry = entryKey();

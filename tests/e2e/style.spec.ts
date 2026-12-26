@@ -581,6 +581,15 @@ async function holdIndex(page: Page) {
 const askedIn = (page: Page) =>
   new URLSearchParams(new URL(page.url()).hash.slice(1)).get("q");
 
+// Um navegador sem estas novidades.
+const without = (page: Page, names: readonly string[]) =>
+  page.addInitScript((missing) => {
+    for (const name of missing) {
+      const owner = name === "navigation" ? window : Document.prototype;
+      delete (owner as unknown as Record<string, unknown>)[name];
+    }
+  }, names);
+
 // Espera a troca de página do ClientRouter terminar.
 const settled = (page: Page) =>
   expect(page.locator("html")).not.toHaveAttribute("data-astro-transition");
@@ -1063,52 +1072,24 @@ test.describe("busca, a consulta no endereço", () => {
     });
   }
 
-  test("um # mudado à mão muda a busca, e o voltar e o avançar também", async ({
-    page,
-  }) => {
-    await mockIndex(page, [
-      ...DOCS,
-      doc("tres", "caqui", { url: "/pt/blog/01-getting-started/" }),
-    ]);
-    await page.goto("/pt/search/#q=banana");
-    await expect(searchCards(page)).toHaveAttribute("href", "/pt/dois/");
-    await page.evaluate(() => (location.hash = "q=abacate"));
-    await expect(searchInput(page)).toHaveValue("abacate");
-    await expect(searchCards(page)).toHaveAttribute("href", "/pt/um/");
-    await page.goBack();
-    await expect(searchInput(page)).toHaveValue("banana");
-    await expect(searchCards(page)).toHaveAttribute("href", "/pt/dois/");
-    await settled(page);
-    await page.goForward();
-    await expect(searchInput(page)).toHaveValue("abacate");
-    await expect(searchCards(page)).toHaveAttribute("href", "/pt/um/");
-    await settled(page);
-
-    // Abrir um resultado e voltar a uma entrada criada à mão.
-    await page.evaluate(() => (location.hash = "q=caqui"));
-    await expect(searchCards(page)).toHaveCount(1);
-    await searchCards(page).click();
-    await expect(page).toHaveURL(/01-getting-started/);
-    await expect(page.locator("article")).toBeVisible();
-    await settled(page);
-    await page.goBack();
-    await expect(searchInput(page)).toHaveValue("caqui");
-    await expect(searchCards(page)).toHaveCount(1);
-  });
-
-  test("voltar e avançar entre duas buscas traz a de cada uma", async ({
-    page,
-  }) => {
-    await mockIndex(page);
-    // Aberta por um link compartilhado, com a consulta no endereço.
-    await page.goto("/pt/search/#q=banana");
-    await expect(searchCards(page)).toHaveAttribute("href", "/pt/dois/");
-    await page.locator(`header a[href="/pt/search/"]`).click();
-    await expect(searchInput(page)).toHaveValue("");
-    await settled(page);
-    await searchInput(page).fill("abacate");
-    await expect.poll(() => askedIn(page)).toBe("abacate");
-    for (let i = 0; i < 2; i++) {
+  // Sem a Navigation API, as entradas são as do estado do roteador.
+  for (const [mode, missing] of [
+    ["", []],
+    [" (sem Navigation API)", ["navigation"]],
+  ] as const) {
+    test(`um # mudado à mão muda a busca, e o voltar e o avançar também${mode}`, async ({
+      page,
+    }) => {
+      await without(page, missing);
+      await mockIndex(page, [
+        ...DOCS,
+        doc("tres", "caqui", { url: "/pt/blog/01-getting-started/" }),
+      ]);
+      await page.goto("/pt/search/#q=banana");
+      await expect(searchCards(page)).toHaveAttribute("href", "/pt/dois/");
+      await page.evaluate(() => (location.hash = "q=abacate"));
+      await expect(searchInput(page)).toHaveValue("abacate");
+      await expect(searchCards(page)).toHaveAttribute("href", "/pt/um/");
       await page.goBack();
       await expect(searchInput(page)).toHaveValue("banana");
       await expect(searchCards(page)).toHaveAttribute("href", "/pt/dois/");
@@ -1117,43 +1098,80 @@ test.describe("busca, a consulta no endereço", () => {
       await expect(searchInput(page)).toHaveValue("abacate");
       await expect(searchCards(page)).toHaveAttribute("href", "/pt/um/");
       await settled(page);
-    }
-    await page.waitForTimeout(450);
-    expect(askedIn(page)).toBe("abacate");
-  });
 
-  test("digitar durante um voltar demorado não muda a busca anterior", async ({
-    page,
-  }) => {
-    await mockIndex(page);
-    await page.goto("/pt/search/");
-    await searchInput(page).fill("banana");
-    await expect.poll(() => askedIn(page)).toBe("banana");
-    await page.locator(`header a[href="/pt/search/"]`).click();
-    await expect(searchInput(page)).toHaveValue("");
-    await settled(page);
-    await searchInput(page).fill("abacate");
-    await expect.poll(() => askedIn(page)).toBe("abacate");
-
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route("**/pt/search/", async (route) => {
-      await held;
-      await route.fallback();
+      // Abrir um resultado e voltar a uma entrada criada à mão.
+      await page.evaluate(() => (location.hash = "q=caqui"));
+      await expect(searchCards(page)).toHaveCount(1);
+      await searchCards(page).click();
+      await expect(page).toHaveURL(/01-getting-started/);
+      await expect(page.locator("article")).toBeVisible();
+      await settled(page);
+      await page.goBack();
+      await expect(searchInput(page)).toHaveValue("caqui");
+      await expect(searchCards(page)).toHaveCount(1);
     });
-    await page.evaluate(() => history.back());
-    await expect.poll(() => askedIn(page)).toBe("banana");
-    await searchInput(page).pressSequentially(" maduro");
-    await page.waitForTimeout(450);
-    expect(askedIn(page)).toBe("banana");
-    release();
-    await expect(searchInput(page)).toHaveValue("banana");
-    await expect(searchCards(page)).toHaveAttribute("href", "/pt/dois/");
-    await settled(page);
-    expect(askedIn(page)).toBe("banana");
-    await page.goForward();
-    await expect(searchInput(page)).toHaveValue("abacate");
-  });
+
+    test(`voltar e avançar entre duas buscas traz a de cada uma${mode}`, async ({
+      page,
+    }) => {
+      await without(page, missing);
+      await mockIndex(page);
+      // Aberta por um link compartilhado, com a consulta no endereço.
+      await page.goto("/pt/search/#q=banana");
+      await expect(searchCards(page)).toHaveAttribute("href", "/pt/dois/");
+      await page.locator(`header a[href="/pt/search/"]`).click();
+      await expect(searchInput(page)).toHaveValue("");
+      await settled(page);
+      await searchInput(page).fill("abacate");
+      await expect.poll(() => askedIn(page)).toBe("abacate");
+      for (let i = 0; i < 2; i++) {
+        await page.goBack();
+        await expect(searchInput(page)).toHaveValue("banana");
+        await expect(searchCards(page)).toHaveAttribute("href", "/pt/dois/");
+        await settled(page);
+        await page.goForward();
+        await expect(searchInput(page)).toHaveValue("abacate");
+        await expect(searchCards(page)).toHaveAttribute("href", "/pt/um/");
+        await settled(page);
+      }
+      await page.waitForTimeout(450);
+      expect(askedIn(page)).toBe("abacate");
+    });
+
+    test(`digitar durante um voltar demorado não muda a busca anterior${mode}`, async ({
+      page,
+    }) => {
+      await without(page, missing);
+      await mockIndex(page);
+      await page.goto("/pt/search/");
+      await searchInput(page).fill("banana");
+      await expect.poll(() => askedIn(page)).toBe("banana");
+      await page.locator(`header a[href="/pt/search/"]`).click();
+      await expect(searchInput(page)).toHaveValue("");
+      await settled(page);
+      await searchInput(page).fill("abacate");
+      await expect.poll(() => askedIn(page)).toBe("abacate");
+
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await page.route("**/pt/search/", async (route) => {
+        await held;
+        await route.fallback();
+      });
+      await page.evaluate(() => history.back());
+      await expect.poll(() => askedIn(page)).toBe("banana");
+      await searchInput(page).pressSequentially(" maduro");
+      await page.waitForTimeout(450);
+      expect(askedIn(page)).toBe("banana");
+      release();
+      await expect(searchInput(page)).toHaveValue("banana");
+      await expect(searchCards(page)).toHaveAttribute("href", "/pt/dois/");
+      await settled(page);
+      expect(askedIn(page)).toBe("banana");
+      await page.goForward();
+      await expect(searchInput(page)).toHaveValue("abacate");
+    });
+  }
 
   for (const [case_, fail] of [
     ["desistir de um voltar demorado", false],
@@ -1282,12 +1300,7 @@ test.describe("busca, a posição na lista", () => {
   ] as const) {
     test.describe(mode, () => {
       test.beforeEach(async ({ page }) => {
-        await page.addInitScript((names) => {
-          for (const name of names) {
-            const owner = name === "navigation" ? window : Document.prototype;
-            delete (owner as unknown as Record<string, unknown>)[name];
-          }
-        }, missing);
+        await without(page, missing);
         await slowIndex(page);
       });
 
