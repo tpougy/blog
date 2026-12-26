@@ -6,6 +6,7 @@ import { mdsvex } from "mdsvex";
 import closedBlocks from "./closed-blocks.ts";
 import { loadContentConfig } from "./contentConfig.ts";
 import { resolveFromContent, sveltePackages } from "./contentPackages.ts";
+import hideDrafts from "./hideDrafts.ts";
 
 // Posts em .svx: o frontmatter vai para a coleção e o corpo é compilado pelo
 // mdsvex como um componente Svelte (ver PostBody.astro).
@@ -50,6 +51,7 @@ export default function mdsvexPosts(): AstroIntegration {
             },
             plugins: [
               closedBlocks(),
+              hideDrafts(),
               resolveFromContent(content),
               enhancedImages(),
               mdsvex({

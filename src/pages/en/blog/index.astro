@@ -1,5 +1,6 @@
 ---
 // index.astro
+import { isListed } from "@lib/drafts";
 import ArrowCard from "@components/ArrowCard.astro";
 import Container from "@components/Container.astro";
 import { BLOG } from "@consts";
@@ -13,8 +14,8 @@ const lang = getLangFromUrl(url); // Detecta o idioma da URL
 
 // Os posts do idioma, agrupados por ano
 const years = postsByYear(
-  (await getCollection("posts")).filter(
-    (post) => !post.data.draft && getLangFromSlug(post.id) === lang,
+  (await getCollection("posts", isListed)).filter(
+    (post) => getLangFromSlug(post.id) === lang,
   ),
 );
 ---

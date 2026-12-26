@@ -1,5 +1,6 @@
 import type { APIRoute, GetStaticPaths } from "astro";
 import { getCollection } from "astro:content";
+import { hasPage } from "@lib/drafts";
 import { generateOgImage } from "../../../lib/og";
 import { languages } from "../../../i18n/ui";
 import { SITE } from "../../../consts"; // Import SITE for author name
@@ -15,7 +16,10 @@ interface OgProps {
 
 export const getStaticPaths: GetStaticPaths = async () => {
   // Busca todos os posts da coleção 'blog' que começam com 'en/'
-  const posts = await getCollection("posts", ({ id }) => id.startsWith("en/"));
+  const posts = await getCollection(
+    "posts",
+    (post) => post.id.startsWith("en/") && hasPage(post),
+  );
 
   // Mapeia os posts para o formato esperado por getStaticPaths
   return posts.map((post) => {

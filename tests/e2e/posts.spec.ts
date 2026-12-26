@@ -1,5 +1,7 @@
 // Precisa do conteúdo de tests/fixtures: rode com `bun run test:content`.
 import type { Locator, Page } from "@playwright/test";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { blockExternal } from "./block-external.mjs";
 import { expect, test } from "./test";
 
@@ -1151,6 +1153,97 @@ for (const lang of ["en", "pt"] as const) {
       for (const url of urls) {
         expect(url).toMatch(new RegExp(`^/${lang}/(blog|projects)/[^/]+/$`));
       }
+    });
+  });
+}
+
+// Rascunhos. Os fixtures vêm de uma pasta local, onde o autor os vê; com
+// E2E_DRAFTS=hidden o dist/ é o de produção, que não os publica.
+const production = process.env.E2E_DRAFTS === "hidden";
+
+// Os arquivos do dist/ com o texto no nome ou no conteúdo.
+function published(text: string) {
+  return (readdirSync("dist", { recursive: true }) as string[]).filter(
+    (name) => {
+      const path = join("dist", name);
+      if (name.includes(text)) return true;
+      return statSync(path).isFile() && readFileSync(path).includes(text);
+    },
+  );
+}
+
+async function searchCount(page: Page, lang: string, text: string) {
+  await page.goto(`/${lang}/search/`);
+  return page.evaluate(async (text) => {
+    const path = "/pagefind/pagefind.js";
+    const pagefind = await import(/* @vite-ignore */ path);
+    return (await pagefind.search(text)).results.length;
+  }, text);
+}
+
+for (const lang of ["en", "pt"] as const) {
+  const drafts = [
+    {
+      url: `/${lang}/blog/06-rascunho/`,
+      list: `/${lang}/blog/`,
+      marker: `rascunhopost${lang}`,
+    },
+    {
+      url: `/${lang}/projects/project-2/`,
+      list: `/${lang}/projects/`,
+      marker: `rascunhoprojeto${lang}`,
+    },
+  ];
+  const image = `/${lang}/open-graph/06-rascunho.png`;
+
+  test.describe(`${lang}: rascunhos`, () => {
+    test.skip(minimal, "o bastante uma vez, com o conteúdo completo");
+
+    test("ficam fora das listas e do RSS", async ({ request }) => {
+      for (const { url, list } of drafts) {
+        for (const path of [list, `/${lang}/`, "/rss.xml"]) {
+          const text = await (await request.get(path)).text();
+          expect(text, `${url} em ${path}`).not.toContain(url);
+        }
+      }
+    });
+
+    test("o autor vê a página e a imagem", async ({ page, request }) => {
+      test.skip(production);
+      for (const { url, marker } of drafts) {
+        expect((await page.goto(url))?.status(), url).toBe(200);
+        await expect(page.locator("article")).toContainText(marker);
+      }
+      expect((await request.get(image)).status()).toBe(200);
+    });
+
+    test("no build do autor entram no sitemap e na busca", async ({
+      page,
+      request,
+    }) => {
+      test.skip(production || process.env.E2E_SERVER === "dev");
+      const sitemap = await (await request.get("/sitemap-0.xml")).text();
+      for (const { url, marker } of drafts) {
+        expect(sitemap).toContain(url);
+        expect(await searchCount(page, lang, marker), marker).toBeGreaterThan(
+          0,
+        );
+      }
+    });
+
+    test("não são publicados em produção", async ({ page, request }) => {
+      test.skip(!production);
+      const sitemap = await (await request.get("/sitemap-0.xml")).text();
+      for (const { url, marker } of drafts) {
+        expect((await request.get(url)).status(), url).toBe(404);
+        expect(sitemap).not.toContain(url);
+        expect(await searchCount(page, lang, marker), marker).toBe(0);
+        // Nem o texto num arquivo qualquer, como o JavaScript de um post.
+        expect(published(marker), marker).toEqual([]);
+      }
+      expect((await request.get(image)).status()).toBe(404);
+      // O que está publicado continua lá.
+      expect((await request.get(`/${lang}/blog/02-texto/`)).status()).toBe(200);
     });
   });
 }

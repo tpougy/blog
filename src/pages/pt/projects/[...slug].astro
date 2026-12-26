@@ -1,4 +1,5 @@
 ---
+import { hasPage } from "@lib/drafts";
 import BackToPrev from "@components/BackToPrev.astro";
 import Container from "@components/Container.astro";
 import FormattedDate from "@components/FormattedDate.astro";
@@ -11,7 +12,7 @@ import { type CollectionEntry, getCollection, render } from "astro:content";
 export async function getStaticPaths() {
   const fileLang = "pt";
 
-  const pages = await getCollection("projects");
+  const pages = await getCollection("projects", hasPage);
 
   const paths = pages
     .filter((page: { id: string }) => page.id.startsWith(`${fileLang}/`))

@@ -1,17 +1,20 @@
 ---
+import { hasPage } from "@lib/drafts";
 import BackToPrev from "@components/BackToPrev.astro";
 import Container from "@components/Container.astro";
 import FormattedDate from "@components/FormattedDate.astro";
 import PostBody from "@components/PostBody.astro";
 import { getLangFromUrl } from "@i18n/utils";
 import PageLayout from "@layouts/PageLayout.astro";
+import { renderHiddenDrafts } from "@lib/renderPost";
 import { readingTime } from "@lib/utils";
 import { type CollectionEntry, getCollection } from "astro:content";
 
 export async function getStaticPaths() {
   const fileLang = "en";
 
-  const pages = await getCollection("posts");
+  const pages = await getCollection("posts", hasPage);
+  await renderHiddenDrafts(fileLang);
 
   const paths = pages
     .filter((page: { id: string }) => page.id.startsWith(`${fileLang}/`))

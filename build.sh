@@ -2,12 +2,21 @@
 # Traz o conteúdo para content/ e gera o site em dist/.
 #   CONTENT_REF     branch do blog-content (padrão: main)
 #   CONTENT_SOURCE  pasta local copiada no lugar do clone (usada nos testes)
+#   SHOW_DRAFTS     publicar os rascunhos: só quando o conteúdo não é o clone do
+#                   main; "false" mostra o build de produção de outro conteúdo
 # Um comando por linha: numa cadeia com && o `set -e` não interrompe o script.
 set -euo pipefail
 
 CONTENT_REPO="https://github.com/tpougy/blog-content.git"
 CONTENT_REF="${CONTENT_REF:-main}"
 CONTENT_SOURCE="${CONTENT_SOURCE:-}"
+
+# O clone do main é o site publicado, e nada no ambiente faz os rascunhos
+# entrarem nele.
+if [[ -z $CONTENT_SOURCE && $CONTENT_REF == main ]]; then
+  SHOW_DRAFTS=false
+fi
+export SHOW_DRAFTS="${SHOW_DRAFTS:-true}"
 
 # O caminho relativo vale a partir de onde o script foi chamado.
 if [[ -n $CONTENT_SOURCE ]]; then

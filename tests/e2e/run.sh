@@ -18,6 +18,9 @@ install_fixture_images
 rm -f .astro/data-store.json
 
 if [[ $mode == clone ]]; then
+  # Primeiro o build de produção, que não publica os rascunhos.
+  SHOW_DRAFTS=false CONTENT_SOURCE=tests/fixtures/content bash build.sh
+  E2E_DRAFTS=hidden bunx playwright test posts.spec.ts -g "rascunhos"
   CONTENT_SOURCE=tests/fixtures/content bash build.sh
 elif [[ $mode == minimo ]]; then
   cp -R tests/fixtures/content "$scratch/content"
@@ -38,7 +41,8 @@ else
   # Sem o build.sh, as dependências do conteúdo são instaladas aqui.
   (cd content && bun install --frozen-lockfile)
   bun astro sync --force
-  bun astro build --force
+  # Como o build.sh faz com uma pasta local, o autor vê os rascunhos.
+  SHOW_DRAFTS=true bun astro build --force
   bun pagefind --site dist
 fi
 

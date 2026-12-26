@@ -1,0 +1,17 @@
+---
+title: "Rascunho"
+description: "rascunhopostpt"
+date: "Mar 26 2024"
+lang: "pt"
+draft: true
+---
+
+<script>
+  let cliques = $state(0);
+</script>
+
+rascunhopostpt
+
+<button onclick={() => cliques++}>{cliques}</button>
+
+![rascunho](./assets/rascunho.png)

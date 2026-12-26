@@ -83,6 +83,24 @@ printf '\n{#if true}\n\nsem fechar\n' >>"$dir/$post"
 expect_failure "bloco {#if} aberto" "$post:$line: bloco {#if} sem {/if}" \
   CONTENT_SOURCE="$dir"
 
+# Um rascunho não é publicado, mas o erro nele para o build do mesmo jeito.
+draft="posts/pt/06-rascunho/article.svx"
+
+dir="$(fixtures)"
+sed -i 's/^rascunhopostpt$/rascunho { sem fechar/' "$dir/$draft"
+expect_failure "rascunho com chave sem fechar" "$draft" \
+  CONTENT_SOURCE="$dir" SHOW_DRAFTS=false
+
+dir="$(fixtures)"
+rm "$dir/posts/pt/06-rascunho/assets/rascunho.png"
+expect_failure "rascunho com imagem inexistente" "$draft" \
+  CONTENT_SOURCE="$dir" SHOW_DRAFTS=false
+
+dir="$(fixtures)"
+printf '\n<svelte:head><title>x</title></svelte:head>\n' >>"$dir/$draft"
+expect_failure "rascunho com svelte:head" "06-rascunho/article.svx usa <svelte:head>" \
+  CONTENT_SOURCE="$dir" SHOW_DRAFTS=false
+
 # O mdsvex também não compila um bloco escrito numa linha só.
 dir="$(fixtures)"
 line=$(($(wc -l <"$dir/$post") + 2))
