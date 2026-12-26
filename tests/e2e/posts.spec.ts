@@ -849,3 +849,161 @@ export const HOME: Metadata = {
     });
   });
 }
+
+// Os blocos dos projetos são do Expressive Code: a mesma caixa dos posts.
+const soma = [
+  "// Soma duas parcelas.",
+  "const total = soma(1, \"dois\");",
+  "",
+  "export function soma(a: number, b: string) {",
+  "  return `${a} e ${b}, numa linha comprida o bastante para rolar para o lado`;",
+  "}",
+].join("\n");
+
+// Um bloco do projeto, pela ordem em que está no fixture.
+function figures(page: Page) {
+  const all = page.locator("article .expressive-code figure");
+  return {
+    titled: all.nth(0),
+    untitled: all.nth(1),
+    terminal: all.nth(2),
+    output: all.nth(3),
+  };
+}
+
+for (const lang of ["en", "pt"] as const) {
+  const project = `/${lang}/projects/project-1/`;
+
+  test.describe(`${lang}: blocos de código do projeto`, () => {
+    for (const { theme, ink, soft, link } of themes) {
+      test(`a caixa e as quatro cores no tema ${theme}`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme: theme });
+        await page.goto(project);
+        const strong = theme === "light" ? black : "rgb(255, 255, 255)";
+        const box =
+          theme === "light" ? "rgb(255, 255, 255)" : "rgb(14, 22, 22)";
+        for (const figure of Object.values(figures(page))) {
+          await expect(figure).toHaveCSS("border-top-width", "2px");
+          await expect(figure).toHaveCSS("border-top-style", "solid");
+          await expect(figure).toHaveCSS("border-top-color", strong);
+          await expect(figure).toHaveCSS("border-radius", "0px");
+          await expect(figure).toHaveCSS(
+            "box-shadow",
+            `${accent} 5px 5px 0px 0px`,
+          );
+          await expect(figure).toHaveCSS("background-color", box);
+          const pre = figure.locator("pre").first();
+          await expect(pre).toHaveCSS("background-color", box);
+          await expect(pre).toHaveCSS("border-top-width", "0px");
+          await expect(pre).toHaveCSS("border-radius", "0px");
+          const code = figure.locator("code");
+          await expect(code).toHaveCSS("font-family", /^"?Commit Mono/);
+          await expect(code).toHaveCSS("font-size", "14px");
+        }
+        const word = (text: string) =>
+          figures(page).titled.locator(".code span", { hasText: text }).first();
+        await expect(word("const")).toHaveCSS("color", link);
+        await expect(word("const")).toHaveCSS("font-weight", "700");
+        await expect(word("dois")).toHaveCSS("color", link);
+        await expect(word("dois")).toHaveCSS("font-weight", "400");
+        await expect(word("Soma duas")).toHaveCSS("color", soft);
+        await expect(word("total")).toHaveCSS("color", ink);
+        await expect(word("soma(")).toHaveCSS("color", ink);
+
+        const output = figures(page).output.locator("pre.output");
+        await expect(output).toHaveText("quokka");
+        await expect(output).toHaveCSS("background-color", box);
+        await expect(output).toHaveCSS("color", ink);
+        await expect(output).toHaveCSS("border-top-style", "dashed");
+      });
+    }
+
+    test("a barra traz o título ou a linguagem, sem bolinhas", async ({
+      page,
+    }) => {
+      await page.goto(project);
+      const { titled, untitled, terminal } = figures(page);
+      for (const [figure, label] of [
+        [titled, "soma.ts"],
+        [untitled, "ts"],
+        [terminal, "bash"],
+      ] as const) {
+        const bar = figure.locator("figcaption");
+        await expect(bar).toBeVisible();
+        await expect(bar.locator(".title")).toHaveText(label);
+        await expect(bar).toHaveCSS("border-bottom-width", "2px");
+      }
+      expect(
+        await style(terminal.locator("figcaption"), "display", "::before"),
+      ).toBe("none");
+    });
+
+    for (const width of [390, 1280]) {
+      test(`o botão fica à vista na barra, fora do código, a ${width}px`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto(project);
+        for (const figure of Object.values(figures(page))) {
+          const button = figure.getByRole("button", {
+            name: labels[lang].copy,
+          });
+          await expect(button).toHaveCSS("opacity", "1");
+          await expect(button).toHaveText(lang === "pt" ? "copiar" : "copy", {
+            useInnerText: true,
+          });
+          const bar = (await figure.locator("figcaption").boundingBox())!;
+          const box = (await button.boundingBox())!;
+          const all = (await figure.boundingBox())!;
+          expect(box.y).toBeGreaterThanOrEqual(bar.y);
+          expect(box.y + box.height).toBeLessThanOrEqual(bar.y + bar.height);
+          expect(box.x + box.width).toBeCloseTo(all.x + all.width - 2, 0);
+        }
+      });
+    }
+
+    test("os números de linha somem abaixo de 640px", async ({ page }) => {
+      await page.goto(project);
+      const number = figures(page).titled.locator(".ln").first();
+      await expect(number).toBeVisible();
+      await page.setViewportSize({ width: 390, height: 800 });
+      await expect(number).toBeHidden();
+      // Nem a linha que separava os números do código.
+      await expect(
+        figures(page).titled.locator(".ec-line .code").first(),
+      ).toHaveCSS("border-left-width", "0px");
+    });
+
+    test("o botão copia o código exato e diz que copiou", async ({ page }) => {
+      await page.goto(project);
+      const { titled, terminal } = figures(page);
+      expect(await copy(page, titled, lang)).toBe(soma);
+      const button = titled.getByRole("button", { name: labels[lang].copy });
+      await expect(button).toHaveText(lang === "pt" ? "copiado" : "copied", {
+        useInnerText: true,
+      });
+      // O aviso some e o botão volta ao normal.
+      await expect(titled.getByRole("status")).toHaveText("");
+      await expect(button).toHaveText(lang === "pt" ? "copiar" : "copy", {
+        useInnerText: true,
+      });
+      expect(await copy(page, terminal, lang)).toBe(
+        "# Instala as dependências.\nbun install",
+      );
+    });
+
+    test("uma seleção à mão não leva o rótulo do botão", async ({ page }) => {
+      await page
+        .context()
+        .grantPermissions(["clipboard-read", "clipboard-write"]);
+      await page.goto(project);
+      await figures(page).untitled.evaluate((figure) =>
+        getSelection()!.selectAllChildren(figure),
+      );
+      await page.keyboard.press("ControlOrMeta+c");
+      const text = await page.evaluate(() => navigator.clipboard.readText());
+      expect(text).toContain("const semTitulo = true;");
+      expect(text).not.toContain(lang === "pt" ? "copiar" : "copy");
+    });
+  });
+}

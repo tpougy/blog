@@ -11,6 +11,8 @@ import { pluginCodeOutput } from "@fujocoded/expressive-code-output";
 import react from "@astrojs/react";
 import mdsvexPosts from "./src/mdsvex/integration.ts";
 import rehypeThemeImages from "./src/plugins/rehype-theme-images.ts";
+import { codeStyles, codeThemes } from "./src/lib/codeTheme.ts";
+import { codeBar } from "./src/plugins/ec-code-bar.ts";
 export default defineConfig({
   site: process.env.SITE_URL ?? "https://blog.tpou.gy",
   // O padrão do Astro 7 ("jsx") engole espaços entre elementos; `true` mantém
@@ -21,8 +23,16 @@ export default defineConfig({
   },
   integrations: [
     astroExpressiveCode({
-      plugins: [pluginLineNumbers(), pluginCodeOutput()],
-      themes: ["dracula", "github-light"],
+      plugins: [pluginLineNumbers(), pluginCodeOutput(), codeBar()],
+      themes: codeThemes,
+      styleOverrides: codeStyles,
+      // Os temas já têm o contraste certo: o ajuste automático trocaria as cores.
+      minSyntaxHighlightingColorContrast: 0,
+      // O idioma é o da pasta do projeto (projects/pt/...).
+      getBlockLocale: ({ file }) =>
+        /[\\/]projects[\\/]pt[\\/]/.test(file.path) ? "pt" : "en",
+      // O botão copia o que está no bloco, como nos posts.
+      frames: { removeCommentsWhenCopyingTerminalFrames: false },
       themeCssSelector: (theme) => `[data-theme='${theme.type}']`,
     }),
     pluginLineNumbers(),

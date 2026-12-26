@@ -327,3 +327,138 @@ article .twinkleplop-title ~ pre .copy-code {
     color: #000;
   }
 }
+
+/* Blocos de código dos projetos (Expressive Code): a mesma caixa. As cores e as
+   medidas vêm de lib/codeTheme.ts; aqui fica o que as opções não alcançam.
+   O :not(#_) só dá peso: os seletores dele chegam a cinco classes, e a folha
+   dele entra na página depois desta. */
+article:not(#_) .expressive-code {
+  margin: 26px 0 34px;
+
+  & figure {
+    margin: 0;
+    border: 2px solid var(--strong);
+    /* O original soma a largura da borda ao raio, que é zero. */
+    border-radius: 0;
+    background: var(--box);
+  }
+
+  & figcaption {
+    display: block;
+    min-height: 40px;
+    margin: 0;
+    padding: 9px 106px 9px 14px;
+    /* A divisória do botão, como na barra dos posts. */
+    border: 0;
+    border-bottom: 2px solid var(--strong);
+    background: linear-gradient(var(--strong), var(--strong)) right 92px top /
+      2px 100% no-repeat;
+    color: var(--soft);
+    font: 13px/20px theme("fontFamily.mono");
+    letter-spacing: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* A aba do título e as três bolinhas dos terminais. */
+  & figcaption::before,
+  & figcaption::after,
+  & figcaption .title::after {
+    display: none;
+  }
+
+  & figcaption .title {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+  }
+
+  & pre {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  & pre.output {
+    border-top: 2px dashed var(--strong);
+    padding-inline: 14px;
+    background: var(--box);
+    color: var(--ink);
+    font: 14px/1.6 theme("fontFamily.mono");
+  }
+
+  /* Não há mais botão sobre a primeira linha para desviar. */
+  & .ec-line .code {
+    padding-inline-end: 14px;
+  }
+
+  & .gutter .ln {
+    padding-inline: 14px 10px;
+  }
+
+  & .copy {
+    inset-block-start: 0;
+    inset-inline-end: 0;
+  }
+
+  & .copy button {
+    width: 92px;
+    height: 38px;
+    background: transparent;
+    color: var(--strong);
+    opacity: 1;
+    /* O rótulo não vai junto numa seleção feita à mão. */
+    user-select: none;
+    font: 14px/1.6 theme("fontFamily.mono");
+    transition: none;
+  }
+
+  /* O ícone, a borda e o fundo do botão original. */
+  & .copy button::before,
+  & .copy button::after,
+  & .copy button div {
+    display: none;
+  }
+
+  & .copy button:focus-visible {
+    outline: 3px solid var(--link);
+    outline-offset: -3px;
+  }
+
+  & .copy .label-copied,
+  & .copy:has(.feedback.show) .label {
+    display: none;
+  }
+
+  & .copy:has(.feedback.show) .label-copied {
+    display: inline;
+  }
+
+  /* O aviso do original vira só o texto para o leitor de tela. */
+  & .copy .feedback {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    user-select: none;
+  }
+
+  @media (hover: hover) {
+    & .copy button:hover {
+      background: var(--accent);
+      color: #000;
+    }
+  }
+
+  @media (max-width: 639.98px) {
+    & .gutter {
+      display: none;
+    }
+
+    /* A linha que separava os números. */
+    & .ec-line .code {
+      --ecGtrBrdWd: 0px;
+    }
+  }
+}

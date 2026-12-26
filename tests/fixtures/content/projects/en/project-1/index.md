@@ -64,6 +64,31 @@ Replace npm with your package manager of choice. `npm`, `pnpm`, `yarn`, `bun`, e
 | `npm run lint`            | Run ESLint                                        |
 | `npm run lint:fix`        | Auto-fix ESLint issues                            |
 
+## Code
+
+```ts title="soma.ts"
+// Soma duas parcelas.
+const total = soma(1, "dois");
+
+export function soma(a: number, b: string) {
+  return `${a} e ${b}, numa linha comprida o bastante para rolar para o lado`;
+}
+```
+
+```ts
+const semTitulo = true;
+```
+
+```bash
+# Instala as dependências.
+bun install
+```
+
+```bash withOutput
+> echo "quokka"
+quokka
+```
+
 ## 🏛️ License
 
 MIT
