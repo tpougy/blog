@@ -12,6 +12,8 @@
   let loading = false;
 
   const t = useTranslations(lang);
+  // O formulário de resposta fica aberto junto do principal: ids próprios.
+  const id = parentId ? `reply-${parentId}` : 'comment';
   const api = getContext('api');
   const setMessage = getContext('setMessage');
   const { appId, pageId, pageUrl, pageTitle } = getContext('attrs');
@@ -57,23 +59,25 @@
 
 </script>
 
-<div class="grid grid-cols-1 gap-4">
-  <div class="grid grid-cols-2 gap-4">
-    <div class="px-1">
-      <label class="mb-2 block text-black dark:text-white" for="nickname">{t('comments.post.nickname')}</label>
+<div class="box grid grid-cols-1 gap-4 p-4">
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    <div>
+      <label class="mb-1 block font-bold text-strong" for="{id}-nickname">{t('comments.post.nickname')}</label>
       <input
+        id="{id}-nickname"
         name="nickname"
-        class="w-full p-2 text-sm bg-white px-4 border border-black hover:bg-black hover:text-white dark:bg-black dark:border-white dark:hover:bg-white dark:hover:text-black"
+        class="w-full min-w-0 border-2 border-strong bg-box px-3 py-2 text-base text-ink"
         type="text"
-        title={t('nickname')}
+        title={t('comments.post.nickname')}
         bind:value={nickname}
       />
     </div>
-    <div class="px-1">
-      <label class="mb-2 block text-black dark:text-white" for="email">{t('comments.post.email')}</label>
+    <div>
+      <label class="mb-1 block font-bold text-strong" for="{id}-email">{t('comments.post.email')}</label>
       <input
+        id="{id}-email"
         name="email"
-        class="w-full p-2 text-sm bg-white px-4 border border-black hover:bg-black hover:text-white dark:bg-black dark:border-white dark:hover:bg-white dark:hover:text-black"
+        class="w-full min-w-0 border-2 border-strong bg-box px-3 py-2 text-base text-ink"
         type="email"
         title={t('comments.post.email')}
         bind:value={email}
@@ -81,19 +85,21 @@
     </div>
   </div>
 
-  <div class="px-1">
-    <label class="mb-2 block text-black dark:text-white" for="reply_content">{t('comments.post.reply_placeholder')}</label>
+  <div>
+    <label class="mb-1 block font-bold text-strong" for="{id}-content">{t('comments.post.reply_placeholder')}</label>
     <textarea
+      id="{id}-content"
       name="reply_content"
-      class="w-full p-2 text-sm bg-white px-4 border border-black hover:bg-black hover:text-white dark:bg-black dark:border-white dark:hover:bg-white dark:hover:text-black"
-      title={t('reply_placeholder')}
+      class="w-full min-w-0 border-2 border-strong bg-box px-3 py-2 text-base text-ink block resize-y"
+      rows="4"
+      title={t('comments.post.reply_placeholder')}
       bind:value={content}
     />
   </div>
 
-  <div class="px-1">
+  <div>
     <button
-      class="group relative flex w-fit flex-nowrap border border-black py-1.5 pl-8 pr-3 hover:bg-black hover:text-white dark:border-white dark:hover:bg-white dark:hover:text-black"
+      class="box press flex w-fit items-center gap-2 px-3.5 py-2 font-bold text-strong"
       class:cusdis-disabled={loading}
       on:click={addComment}
     >
@@ -101,7 +107,8 @@
       <svg
         xmlns="http://www.w3.org/2000/svg"
         viewBox="0 0 24 24"
-        class="absolute left-2 top-1/2 w-4 h-4 -translate-y-1/2 fill-none stroke-current stroke-2"
+        class="size-4 flex-none fill-none stroke-current stroke-[2.5]"
+        aria-hidden="true"
       >
         <!-- Contorno do Comentário -->
         <path
@@ -113,12 +120,7 @@
         />
       </svg>
       <!-- Texto do Botão -->
-      <div class="font-serif text-sm font-bold">
-        {loading ? t('comments.post.sending') : t('comments.post.post_comment')}
-      </div>
+      {loading ? t('comments.post.sending') : t('comments.post.post_comment')}
     </button>
   </div>
-  
-  
-
 </div>

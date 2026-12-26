@@ -20,6 +20,7 @@ export const ui = {
     "nav.back_to_top": "Back to top",
 
     "search.title": "Search",
+    "search.description": "Search posts and projects",
 
     "search.placeholder": "Search...",
 
@@ -57,6 +58,7 @@ export const ui = {
     "nav.back_to_top": "Voltar ao topo",
 
     "search.title": "Busca",
+    "search.description": "Busque posts e projetos",
 
     "search.placeholder": "Buscar...",
 

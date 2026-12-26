@@ -19,29 +19,32 @@
 </script>
 
 <div
-  class="my-4"
+  class:py-4={!isChild}
+  class:mt-3={isChild}
+  class:py-1={isChild}
   class:pl-4={isChild}
   class:border-l-2={isChild}
-  class:border-color-gray-200={isChild}
+  class:border-strong={isChild}
   class:cusdis-indicator={showIndicator}
 >
-<div class="flex items-center">
-  <div class="mr-2 font-medium dark:text-gray-100">
+<div class="flex flex-wrap items-center gap-x-2">
+  <div class="min-w-0 font-bold text-strong [overflow-wrap:anywhere]">
     {comment.moderator && comment.moderator.displayName ? comment.moderator.displayName : comment.by_nickname}
   </div>
 
   {#if comment.moderatorId}
-    <div class="mr-2 dark:bg-gray-500 bg-gray-200 text-xs py-0.5 px-1 dark:text-gray-100">
-      <span>{t('comments.content.mod_badge')}</span>
+    <div class="bg-accent px-1 text-xs font-bold text-black">
+      {t('comments.content.mod_badge')}
     </div>
   {/if}
 </div>
 
-<div class="text-black/50 text-sm dark:text-gray-400">
+<div class="text-soft">
   {comment.parsedCreatedAt}
 </div>
 
-<div class="text-black my-2 dark:text-gray-200">
+<!-- HTML do Cusdis: palavras e linhas enormes têm de quebrar na coluna. -->
+<div class="mt-2 overflow-x-auto [overflow-wrap:anywhere] [&_a]:underline [&_a]:decoration-accent [&_a]:decoration-2 [&_p+p]:mt-2 [&_pre]:whitespace-pre-wrap">
   {@html comment.parsedContent}
 </div>
 
@@ -54,14 +57,15 @@
 {#if !isChild}
   <div>
     <button
-      class="group relative mt-2 border border-black pl-5 pr-1 pb-1 hover:bg-black hover:text-white dark:border-white dark:hover:bg-white dark:hover:text-black"
+      class="box press mt-3 flex w-fit items-center gap-2 px-3 py-1.5 font-bold text-strong"
       type="button"
       on:click={() => (showReplyForm = !showReplyForm)}
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"
         viewBox="0 0 24 24"
-        class="absolute left-1 top-1/2 w-4 h-4 -translate-y-1/2 fill-none stroke-current stroke-2"
+        class="size-4 fill-none stroke-current stroke-[2.5]"
+        aria-hidden="true"
       >
         <path
           d="M10 7l-3 3l3 3"
@@ -70,14 +74,12 @@
           d="M17 13v-1a2 2 0 0 0-2-2H7"
         />
       </svg>
-      <div class="font-serif text-sm font-bold">
-        <!-- Reply -->
-        {t('comments.content.reply_btn')}
-      </div>
+      <!-- Reply -->
+      {t('comments.content.reply_btn')}
     </button>
 
     {#if showReplyForm}
-      <div class="mt-4 pl-4 border-l-2 border-gray-200">
+      <div class="mt-4 border-l-2 border-strong pl-4">
         <Post
           parentId={comment.id}
           onSuccess={() => (showReplyForm = false)}

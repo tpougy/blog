@@ -41,15 +41,15 @@
 
 </script>
 
-<div class="search-container space-y-4">
+<div class="search-container space-y-5">
   <input
     type="text"
     bind:value={query}
     placeholder={t("search.placeholder")}
-    class="w-full p-4 text-sm bg-white border border-black hover:bg-black/20 hover:text-white dark:bg-black dark:border-white dark:hover:bg-white/20 dark:hover:text-black"
+    class="box w-full px-4 py-3 text-base text-ink placeholder:text-soft"
   />
 
-  <div class="space-y-4">
+  <div class="flex flex-col gap-[18px]">
     {#if results.length > 0}
       {#each results as result}
         <SearchResult {result} />

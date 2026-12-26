@@ -14,7 +14,6 @@
   let loadingComments = true;
   let message = '';
   let error;
-  let theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
 
   const api = axios.create({
     baseURL: attrs.host || 'https://cusdis.com',
@@ -23,26 +22,6 @@
   function setMessage(msg) {
     message = msg;
   }
-
-  $: document.documentElement.style.setProperty('color-scheme', theme);
-
-  onMount(() => {
-    function onMessage(e) {
-      try {
-        const msg = JSON.parse(e.data);
-        if (msg.from === 'cusdis') {
-          if (msg.event === 'setTheme') {
-            theme = msg.data;
-          }
-        }
-      } catch (e) {}
-    }
-    window.addEventListener('message', onMessage);
-
-    return () => {
-      window.removeEventListener('message', onMessage);
-    };
-  });
 
   setContext('api', api);
   setContext('attrs', attrs);
@@ -83,31 +62,31 @@
 
 {#if !error}
 
-<div class:dark={theme === 'dark'}>
+<div>
   {#if message}
-    <div class="p-2 mb-4 text-center border border-black hover:bg-black hover:text-white dark:border-white dark:hover:bg-white dark:hover:text-black">
+    <div class="mb-5 border-2 border-strong bg-box p-3">
       {message}
     </div>
   {/if}
 
   <Post lang={attrs.lang} />
 
-  <div class="my-8" />
-
-  <div class="mt-4 px-1">
+  <div class="mt-8">
     {#if loadingComments}
-      <div class="text-black dark:text-gray-100">
+      <div class="text-soft">
         {t('comments.section.loading')}...
       </div>
     {:else}
-      {#each commentsResult.data as comment (comment.id)}
-        <Content {comment} lang={attrs.lang} />
-      {/each}
+      <div class="divide-y divide-soft">
+        {#each commentsResult.data as comment (comment.id)}
+          <Content {comment} lang={attrs.lang} />
+        {/each}
+      </div>
       {#if commentsResult.pageCount > 1}
-        <div>
+        <div class="flex flex-wrap gap-1">
           {#each Array(commentsResult.pageCount) as _, index}
             <button
-              class="px-2 py-1 text-sm mr-2"
+              class="min-w-8 px-2 py-1 decoration-accent decoration-2 underline-offset-4 hover:bg-accent hover:text-black"
               class:underline={page === index + 1}
               on:click={() => onClickPage(index + 1)}>{index + 1}</button>
           {/each}
@@ -116,9 +95,7 @@
     {/if}
   </div>
 
-  <div class="my-4" />
-
-  <div class="text-center text-black/50 dark:text-gray-100 text-xs">
+  <div class="mt-4 text-xs text-soft">
     <a class="underline" href="https://cusdis.com">{t('comments.section.powered_by')}</a>
   </div>
 </div>

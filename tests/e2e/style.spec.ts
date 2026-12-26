@@ -251,6 +251,16 @@ test.describe("com mouse, no tema escuro", () => {
   // O site tem cores que só valem no escuro, e elas não podem ganhar do preto.
   test(".press fica preto mesmo com cor própria do tema", async ({ page }) => {
     const press = await addPress(page);
+    // Nenhum arquivo do site usa estas utilitárias, e o Tailwind não as gera.
+    // Um componente de post pode usar: aqui vão como ele as geraria, depois
+    // das folhas do site.
+    await page.addStyleTag({
+      content: `
+        .dark .dark\\:text-white { color: #fff }
+        @media (hover: hover) {
+          .dark .hover\\:dark\\:text-white:hover { color: #fff }
+        }`,
+    });
     await press.evaluate((link) => {
       link.classList.add("dark:text-white", "hover:dark:text-white");
       link.innerHTML = `direto <span class="dark:text-white">no filho</span>`;
@@ -293,3 +303,231 @@ test.describe("ao toque", () => {
     await expect(button).not.toHaveCSS("background-color", accent);
   });
 });
+
+const shadow = `${accent} 5px 5px 0px 0px`;
+
+for (const [lang, title, description] of [
+  ["pt", "Busca", "Busque posts e projetos"],
+  ["en", "Search", "Search posts and projects"],
+]) {
+  test.describe(`busca (${lang})`, () => {
+    async function search(page: Page) {
+      const ready = page.waitForResponse(/\/pagefind\/pagefind\..*\.pf_meta/);
+      await page.goto(`/${lang}/search/`);
+      await ready;
+      await page.locator(".search-container input").fill("configuration");
+      const result = page.locator(".search-container a[href]").first();
+      await expect(result).toBeVisible();
+      return result;
+    }
+
+    test("o título da aba e a descrição estão no idioma", async ({ page }) => {
+      await page.goto(`/${lang}/search/`);
+      await expect(page).toHaveTitle(`${title} | tpougy`);
+      await expect(page.locator(`meta[name="description"]`)).toHaveAttribute(
+        "content",
+        description,
+      );
+    });
+
+    test("o campo tem borda de 2px, sombra e letra de 16px", async ({
+      page,
+    }) => {
+      await page.goto(`/${lang}/search/`);
+      const input = page.locator(".search-container input");
+      await expect(input).toHaveCSS("border-top-width", "2px");
+      await expect(input).toHaveCSS("box-shadow", shadow);
+      await expect(input).toHaveCSS("font-size", "16px");
+    });
+
+    test("o resultado é um cartão e o trecho achado fica marcado", async ({
+      page,
+    }) => {
+      const result = await search(page);
+      await expect(result).toHaveClass(/(^| )box( |$)/);
+      await expect(result).toHaveClass(/(^| )press( |$)/);
+      await expect(result).toHaveCSS("box-shadow", shadow);
+      const mark = result.locator("mark").first();
+      await expect(mark).toHaveCSS("background-color", accent);
+      await expect(mark).toHaveCSS("color", black);
+    });
+
+    test("nada é escrito no console ao chegarem resultados", async ({
+      page,
+    }) => {
+      const logs: string[] = [];
+      page.on("console", (message) => {
+        if (message.type() === "log") logs.push(message.text());
+      });
+      await search(page);
+      expect(logs).toEqual([]);
+    });
+  });
+}
+
+const comment = (id: string, extra: object) => ({
+  id,
+  by_nickname: "Visitante",
+  moderatorId: null,
+  moderator: null,
+  createdAt: "2026-01-01T10:00:00.000Z",
+  parsedCreatedAt: "2026-01-01 10:00",
+  parsedContent: "<p>Um comentário.</p>",
+  replies: { data: [], pageCount: 0 },
+  ...extra,
+});
+
+const long = "a".repeat(120);
+const comments = [
+  comment("c1", {
+    replies: {
+      data: [
+        comment("c2", {
+          moderatorId: "m1",
+          moderator: { displayName: "Autor" },
+        }),
+      ],
+      pageCount: 1,
+    },
+  }),
+  comment("c3", {
+    parsedContent: `<p>${long} <a href="https://example.com/${long}">https://example.com/${long}</a></p><pre><code>${long} ${long}</code></pre>`,
+  }),
+];
+
+// Responde no lugar do Cusdis com dados do próprio teste. Nada é enviado.
+async function openComments(page: Page, lang: string) {
+  await page.route("https://cusdis.com/**", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({
+          json: { data: { data: comments, pageCount: 1 } },
+          headers: { "access-control-allow-origin": "*" },
+        })
+      : route.abort(),
+  );
+  await page.goto(`/${lang}/blog/01-getting-started/`);
+  await expect(page.locator("footer").getByText("Autor")).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+}
+
+const fields = (page: Page) => page.locator("footer :is(input, textarea)");
+
+for (const [lang, title, nickname, email, reply, badge] of [
+  ["pt", "Comentários", "Apelido", "Email (opcional)", "Responder", "MOD"],
+  ["en", "Comments", "Nickname", "Email (optional)", "Reply", "MOD"],
+]) {
+  test.describe(`comentários (${lang})`, () => {
+    test.use({ colorScheme: "light" });
+
+    test("o título é um h2 na letra do texto", async ({ page }) => {
+      await openComments(page, lang);
+      const heading = page.getByRole("heading", { level: 2, name: title });
+      await expect(heading).toHaveCSS("font-family", /^"?Commit Mono/);
+      await expect(heading).toHaveCSS("font-weight", "700");
+    });
+
+    test("o formulário é uma caixa, com campos de 16px ou mais", async ({
+      page,
+    }) => {
+      await openComments(page, lang);
+      await expect(fields(page)).toHaveCount(3);
+      for (const field of await fields(page).all()) {
+        await expect(field).toHaveCSS("font-size", "16px");
+        await expect(field).toHaveCSS("border-top-width", "2px");
+        await expect(field).toHaveCSS("box-shadow", "none");
+        await expect(
+          field.locator("xpath=ancestor::*[contains(@class, 'box')]"),
+        ).toHaveCount(1);
+      }
+    });
+
+    test("apelido e email empilham no celular", async ({ page }) => {
+      for (const [width, stacked] of [
+        [390, true],
+        [1280, false],
+      ] as const) {
+        await page.setViewportSize({ width, height: 800 });
+        await openComments(page, lang);
+        const a = (await page.getByLabel(nickname).boundingBox())!;
+        const b = (await page.getByLabel(email).boundingBox())!;
+        if (stacked) {
+          expect(b.y, `${width}px`).toBeGreaterThanOrEqual(a.y + a.height);
+          expect(b.x, `${width}px`).toBe(a.x);
+        } else {
+          expect(b.y, `${width}px`).toBe(a.y);
+          expect(b.x, `${width}px`).toBeGreaterThanOrEqual(a.x + a.width);
+        }
+      }
+    });
+
+    test("o selo de moderador é roxo com letra preta", async ({ page }) => {
+      await openComments(page, lang);
+      const mod = page.locator("footer").getByText(badge, { exact: true });
+      await expect(mod).toHaveCSS("background-color", accent);
+      await expect(mod).toHaveCSS("color", black);
+    });
+
+    test("o botão de responder abre um formulário com rótulos próprios", async ({
+      page,
+    }) => {
+      await openComments(page, lang);
+      const button = page.getByRole("button", { name: reply }).first();
+      await expect(button).toHaveClass(/(^| )box( |$)/);
+      await button.click();
+      await expect(fields(page)).toHaveCount(6);
+      await expect(page.getByLabel(nickname)).toHaveCount(2);
+      await expect(page.getByLabel(email)).toHaveCount(2);
+      const ids = await fields(page).evaluateAll((all) =>
+        all.map((field) => ({
+          id: field.id,
+          labels: (field as HTMLInputElement).labels!.length,
+        })),
+      );
+      expect(new Set(ids.map((f) => f.id)).size).toBe(6);
+      expect(ids.map((f) => f.labels)).toEqual([1, 1, 1, 1, 1, 1]);
+    });
+
+    for (const [from, button, colour] of [
+      ["light", "Dark theme", "rgb(14, 22, 22)"],
+      ["dark", "Light theme", white],
+    ] as const) {
+      test.describe(`aberta no tema ${from}`, () => {
+        test.use({ colorScheme: from });
+
+        test("acompanha a troca de tema", async ({ page }) => {
+          await openComments(page, lang);
+          await page.getByRole("button", { name: button }).click();
+          for (const field of await fields(page).all()) {
+            await expect(field).toHaveCSS("background-color", colour);
+          }
+          expect(
+            await page.evaluate(
+              () => document.documentElement.style.colorScheme,
+            ),
+          ).toBe("");
+        });
+      });
+    }
+
+    test("um comentário enorme não alarga a página", async ({ page }) => {
+      await page.setViewportSize({ width: 360, height: 800 });
+      await openComments(page, lang);
+      const size = await page.evaluate(() => ({
+        scroll: document.documentElement.scrollWidth,
+        inner: window.innerWidth,
+      }));
+      expect(size.scroll).toBeLessThanOrEqual(size.inner);
+      // Quebra dentro da coluna, sem rolagem própria.
+      const overflowing = await page
+        .locator("footer :is(p, pre)")
+        .evaluateAll((all) =>
+          all.filter(
+            (e) =>
+              e.getBoundingClientRect().right > window.innerWidth - 20 ||
+              e.scrollWidth > e.clientWidth + 1,
+          ),
+        );
+      expect(overflowing).toHaveLength(0);
+    });
+  });
+}

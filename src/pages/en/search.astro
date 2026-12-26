@@ -8,7 +8,7 @@ const lang = getLangFromUrl(Astro.url);
 const t = useTranslations(lang);
 ---
 
-<PageLayout title={"Search"} description={"Search here"}>
+<PageLayout title={t("search.title")} description={t("search.description")}>
   <Container>
     <h1 class="mb-5">{t("search.title")}</h1>
     <SearchField client:only="svelte" lang={lang} />
