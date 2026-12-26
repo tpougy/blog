@@ -29,6 +29,7 @@ export const ui = {
     "code.copied": "Copied",
     "code.button": "copy",
     "code.button_copied": "copied",
+    "code.terminal": "Terminal window",
 
     "comments.title": "Comments",
 
@@ -65,6 +66,7 @@ export const ui = {
     "code.copied": "Copiado",
     "code.button": "copiar",
     "code.button_copied": "copiado",
+    "code.terminal": "Janela de terminal",
 
     "comments.title": "Comentários",
 

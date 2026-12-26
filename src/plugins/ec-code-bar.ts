@@ -25,6 +25,12 @@ export const codeBar = () =>
           else header.children.unshift(h("span.title", language));
         }
 
+        // O nome de um terminal sem título, que só o leitor de tela lê.
+        const fallback = select(".sr-only", header) as Element | null;
+        if (fallback) {
+          fallback.children = [{ type: "text", value: t("code.terminal") }];
+        }
+
         button.properties.title = t("code.copy");
         button.properties.ariaLabel = t("code.copy");
         button.properties["data-copied"] = t("code.copied");

@@ -936,6 +936,10 @@ for (const lang of ["en", "pt"] as const) {
       expect(
         await style(terminal.locator("figcaption"), "display", "::before"),
       ).toBe("none");
+      // O nome que só o leitor de tela lê.
+      await expect(terminal.locator("figcaption .sr-only")).toHaveText(
+        lang === "pt" ? "Janela de terminal" : "Terminal window",
+      );
     });
 
     for (const width of [390, 1280]) {
