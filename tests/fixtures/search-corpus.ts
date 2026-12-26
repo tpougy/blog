@@ -142,3 +142,51 @@ export const EN = docs("en", [
     "Never store a password in plain text. Use a slow derivation function such as Argon2. The old XMLParser accepted external entities; upgrade it now.",
   ],
 ]);
+
+// Números sempre na mesma ordem (mulberry32), de 0 a n - 1.
+export function randomizer(seed: number) {
+  return (n: number) => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return Math.floor((((t ^ (t >>> 14)) >>> 0) / 4294967296) * n);
+  };
+}
+
+// 100 textos de uns 8 KB, sempre os mesmos. O vocabulário cresce como o de textos
+// de verdade: poucas palavras muito repetidas e muitas que aparecem uma vez.
+export function bigCorpus(): SearchDoc[] {
+  const random = randomizer(42);
+  const known = [...PT, ...EN].flatMap(
+    (d) => `${d.title} ${d.description} ${d.text}`.match(/\p{L}+/gu) ?? [],
+  );
+  const starts = "con re de in pro ex com pre dis a es tra per sub in ca".split(
+    " ",
+  );
+  const middles =
+    "fi gu ra ta li za te mi na lo ve ri po si to da ce mu la be pa".split(" ");
+  const endings = "ção mente do r s dade tion ing ed ly ment ble es".split(" ");
+  const pick = (from: string[]) => from[random(from.length)];
+  const rare = Array.from({ length: 15_000 }, () => {
+    const middle = Array.from({ length: 1 + random(3) }, () => pick(middles));
+    return pick(starts) + middle.join("") + pick(endings);
+  });
+  return Array.from({ length: 100 }, (_, i) => {
+    const words: string[] = [];
+    for (let size = 0; size < 8000; size += words.at(-1)!.length + 1) {
+      const kind = random(100);
+      if (kind < 60) words.push(pick(known));
+      else if (kind < 97) words.push(rare[random(1 + random(rare.length))]);
+      else
+        words.push(
+          `${pick(rare)}${pick(known).replace(/^./, (c) => c.toUpperCase())}`,
+        );
+    }
+    return {
+      url: `/pt/blog/${i}/`,
+      title: `${pick(rare)} ${pick(known)}`,
+      description: `${pick(known)} ${pick(rare)}`,
+      text: words.join(" "),
+    };
+  });
+}

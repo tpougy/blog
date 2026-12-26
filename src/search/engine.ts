@@ -1,6 +1,6 @@
 // Motor da busca, sem nada do navegador: monta o índice, pesquisa, corta o
 // trecho e marca os termos.
-import MiniSearch, { type Query, type SearchResult } from "minisearch";
+import MiniSearch, { type SearchResult } from "minisearch";
 
 export interface SearchDoc {
   url: string;
@@ -33,6 +33,9 @@ const SLACK = 40;
 // Acima disto não se tenta a busca aproximada: o custo cresce demais.
 const MAX_FUZZY_WORDS = 20;
 const MAX_FUZZY_LENGTH = 40;
+// Acima disto o nome não ganha os finais, que somam o quadrado do tamanho: seria
+// um token em base64, não um nome.
+const MAX_NAME = 100;
 
 const BOOST: Record<string, number> = { title: 4, description: 2, text: 1 };
 
@@ -43,71 +46,107 @@ const WORD = /[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu;
 // sigla ("URLs") não se parte.
 const CAMEL =
   /(?<=[\p{Ll}\p{N}]\p{M}*)(?=\p{Lu})|(?<=\p{Lu}\p{M}*)(?=\p{Lu}\p{M}*\p{Ll})(?!\p{Lu}\p{M}*s(?![\p{Ll}\p{M}]))/u;
+// As mesmas e mais uma: com uma maiúscula depois do "s" não dá para saber se é
+// um plural ("URLs|List") ou uma palavra ("XML|Is|Valid").
+const CAMEL_ALL =
+  /(?<=[\p{Ll}\p{N}]\p{M}*)(?=\p{Lu})|(?<=\p{Lu}\p{M}*)(?=\p{Lu}\p{M}*\p{Ll})(?!\p{Lu}\p{M}*s(?![\p{Lu}\p{Ll}\p{M}]))/u;
 
 // Minúsculas, sem acento e sem formas de compatibilidade ("ﬁ", "º", "ß").
 const fold = (word: string) =>
-  word
-    .normalize("NFKD")
-    .toLowerCase()
-    .replace(/\p{M}/gu, "")
-    .replaceAll("ß", "ss")
-    .replaceAll("ς", "σ");
+  // O atalho para a maioria das palavras: a busca as dobra a cada tecla.
+  /^[a-z0-9]*$/.test(word)
+    ? word
+    : word
+        .normalize("NFKD")
+        .toLowerCase()
+        .replace(/\p{M}/gu, "")
+        .replaceAll("ß", "ss")
+        .replaceAll("ς", "σ");
 
 const splitWords = (text: string): string[] => text.match(WORD) ?? [];
 
-// No índice, camelCase entra inteiro, em partes e em cada final que começa numa
-// parte, para "userNam" achar "getUserName".
-function indexTokens(text: string): string[] {
-  return splitWords(text).flatMap((word) => {
-    const parts = word.split(CAMEL);
-    if (parts.length === 1) return [word];
-    const endings = parts
-      .slice(1, -1)
-      .map((_, i) => parts.slice(i + 1).join(""));
-    return [word, ...parts, ...endings];
+interface Start {
+  at: number;
+  // As partes que começam aqui, a maior antes, e o final do nome.
+  parts: string[];
+  ending: string;
+}
+
+// As partes de um camelCase, nas duas leituras, pelo lugar onde começam. Um
+// final é da parte até o fim do nome, para "userNam" achar "getUserName".
+function camelStarts(word: string): Start[] {
+  // Quase toda palavra: sem maiúscula no meio, não há o que partir.
+  const rest = word.slice(1);
+  if (rest === rest.toLowerCase()) return [];
+  const all = word.split(CAMEL_ALL);
+  if (all.length === 1) return [];
+  const wide = new Map<number, string>();
+  let at = 0;
+  for (const part of word.split(CAMEL)) {
+    wide.set(at, part);
+    at += part.length;
+  }
+  at = 0;
+  return all.map((part) => {
+    const start: Start = {
+      at,
+      parts: [...new Set([wide.get(at) ?? part, part])],
+      ending: at > 0 && word.length <= MAX_NAME ? word.slice(at) : "",
+    };
+    at += part.length;
+    return start;
   });
+}
+
+// No índice, camelCase entra inteiro, em partes e em cada final.
+function indexTokens(text: string): string[] {
+  return splitWords(text).flatMap((word) => [
+    word,
+    ...camelStarts(word).flatMap(({ parts, ending }) =>
+      // O último final é a própria parte.
+      ending && !parts.includes(ending) ? [...parts, ending] : parts,
+    ),
+  ]);
 }
 
 interface Occurrence {
   start: number;
   end: number;
-  // Os termos da consulta que este pedaço mostra.
-  keys: string[];
+  // As palavras da consulta, pela posição, que este pedaço mostra.
+  keys: number[];
 }
 
 // Onde os termos achados aparecem no texto original: a palavra inteira ou, se
-// não, o final do camelCase ou a parte que foi achada.
-function occurrences(
-  text: string,
-  terms: Set<string>,
-  words: string[],
-): Occurrence[] {
-  const found: Occurrence[] = [];
+// não, o final do camelCase ou a parte que foi achada. `found` traz os termos de
+// cada palavra da consulta.
+function occurrences(text: string, found: Set<string>[]): Occurrence[] {
+  const result: Occurrence[] = [];
   // `inner` são as partes que o pedaço cobre: os termos delas também contam.
   const add = (piece: string, start: number, inner: string[] = []) => {
     const term = fold(piece);
-    if (!terms.has(term)) return false;
+    if (!found.some((terms) => terms.has(term))) return false;
     const shown = [term, ...inner.map(fold)];
-    const keys = words.filter((word) => shown.some((t) => t.startsWith(word)));
-    found.push({
-      start,
-      end: start + piece.length,
-      keys: keys.length ? keys : [term],
-    });
+    const keys = [...found.keys()].filter((i) =>
+      shown.some((t) => found[i].has(t)),
+    );
+    result.push({ start, end: start + piece.length, keys });
     return true;
   };
   for (const match of text.matchAll(WORD)) {
     if (add(match[0], match.index)) continue;
-    let start = match.index;
-    const parts = match[0].split(CAMEL);
-    for (const [i, part] of parts.entries()) {
-      const rest = parts.slice(i);
-      if (i > 0 && add(rest.join(""), start, rest)) break;
-      add(part, start);
-      start += part.length;
+    const starts = camelStarts(match[0]);
+    let shownTo = 0;
+    for (const [i, { at, parts, ending }] of starts.entries()) {
+      // Já marcado, dentro de uma parte maior.
+      if (at < shownTo) continue;
+      const start = match.index + at;
+      const inner = () => starts.slice(i).flatMap((next) => next.parts);
+      if (ending && add(ending, start, inner())) break;
+      const part = parts.find((piece) => add(piece, start));
+      if (part) shownTo = at + part.length;
     }
   }
-  return found;
+  return result;
 }
 
 // Os pedaços de text[from, to], com as ocorrências marcadas.
@@ -138,7 +177,7 @@ function bestSpan(found: Occurrence[]): [number, number] {
   let most = 0;
   for (let i = 0; i < found.length; i++) {
     const { start } = found[i];
-    const keys = new Set<string>();
+    const keys = new Set<number>();
     let end = start;
     let j = i;
     do {
@@ -195,106 +234,210 @@ function excerptRange(text: string, found: Occurrence[]): [number, number] {
   return [start, end];
 }
 
-function toHit(doc: SearchDoc, terms: Set<string>, words: string[]): SearchHit {
+function toHit(doc: SearchDoc, found: Set<string>[]): SearchHit {
   // O trecho sai do texto; sem o termo nele, da descrição.
   let source = doc.text;
-  let found = occurrences(source, terms, words);
-  if (!found.length) {
-    const inDescription = occurrences(doc.description, terms, words);
+  let shown = occurrences(source, found);
+  if (!shown.length) {
+    const inDescription = occurrences(doc.description, found);
     if (inDescription.length || doc.description) {
       source = doc.description;
-      found = inDescription;
+      shown = inDescription;
     }
   }
   return {
     url: doc.url,
-    title: segments(doc.title, occurrences(doc.title, terms, words)),
-    excerpt: segments(source, found, ...excerptRange(source, found)),
+    title: segments(doc.title, occurrences(doc.title, found)),
+    excerpt: segments(source, shown, ...excerptRange(source, shown)),
   };
 }
 
-// Para cada palavra da consulta, o campo de maior peso em que ela aparece,
-// valendo o dobro se aparece inteira. Manda na ordem; a pontuação desempata.
-function rank(result: SearchResult, words: string[]) {
+// O quanto um termo do índice serve a uma palavra da consulta: os erros até o
+// começo dele, e se esses erros o deixam inteiro.
+interface Near {
+  distance: number;
+  whole: boolean;
+}
+type Nearness = (term: string) => Near | undefined;
+
+const startsWith =
+  (word: string): Nearness =>
+  (term) =>
+    term.startsWith(word) ? { distance: 0, whole: term === word } : undefined;
+
+// Em um texto achado, os termos mais próximos de cada palavra da consulta, a
+// soma dos erros e a dos pesos: o campo de maior peso em que o termo aparece,
+// valendo o dobro se aparece inteiro.
+function judge(result: SearchResult, near: Nearness[]) {
   const matched = Object.entries(result.match);
-  let sum = 0;
-  for (const word of words) {
+  let distance = 0;
+  let rank = 0;
+  const found = near.map((nearness) => {
+    let closest = Infinity;
     let best = 0;
+    let terms = new Set<string>();
     for (const [term, fields] of matched) {
-      if (!term.startsWith(word)) continue;
+      const match = nearness(term);
+      if (!match || match.distance > closest) continue;
+      if (match.distance < closest) {
+        closest = match.distance;
+        best = 0;
+        terms = new Set();
+      }
+      terms.add(term);
       for (const field of fields) {
-        best = Math.max(best, BOOST[field] * (term === word ? 2 : 1));
+        best = Math.max(best, BOOST[field] * (match.whole ? 2 : 1));
       }
     }
-    sum += best;
-  }
-  return sum;
-}
-
-// As trocas de letras vizinhas: para o MiniSearch elas custam 2 erros.
-function swaps(word: string): string[] {
-  const letters = [...word];
-  return letters.slice(1).map((letter, i) => {
-    const copy = [...letters];
-    copy[i] = letter;
-    copy[i + 1] = letters[i];
-    return copy.join("");
+    distance += closest;
+    rank += best;
+    return terms;
   });
+  return { result, distance, rank, found };
 }
 
-// Um erro em palavras de 4 letras, dois a partir de 5.
-function tolerant(word: string): Query {
-  const length = [...word].length;
-  if (length < 4 || length > MAX_FUZZY_LENGTH) return word;
-  return {
-    combineWith: "OR",
-    queries: [
-      { queries: [word], fuzzy: length === 4 ? 1 : 2 },
-      { combineWith: "OR", queries: swaps(word) },
-    ],
-  };
+// Quantos erros se tolera numa palavra.
+function tolerance(word: string) {
+  if (word.length < 3 || word.length > MAX_FUZZY_LENGTH) return 0;
+  return word.length < 6 ? 1 : 2;
+}
+
+// Os termos com um começo a até `limit` erros da palavra; trocar duas letras
+// vizinhas vale 1 (Damerau). Os termos vêm em ordem, e um aproveita as linhas da
+// tabela que o anterior já fez para o começo que têm em comum.
+function nearTerms(word: string, terms: string[], limit: number) {
+  const near = new Map<string, Near>();
+  const size = word.length;
+  const deepest = size + limit;
+  // rows[j][i]: erros entre as i primeiras letras da palavra e as j do termo.
+  const rows = Array.from({ length: deepest + 1 }, (_, j) =>
+    Uint8Array.from({ length: size + 1 }, (_, i) => (j ? 0 : i)),
+  );
+  // Por linha, a menor distância até ela e se dali ainda se chega a `limit`.
+  const best = [size];
+  const open = [true];
+  let last = "";
+  let depth = 0;
+  for (const term of terms) {
+    // Com 3 letras, a primeira precisa estar certa.
+    if (size === 3 && term[0] !== word[0]) continue;
+    let j = 0;
+    while (j < depth && term[j] === last[j]) j++;
+    const end = Math.min(term.length, deepest);
+    // A troca de vizinhas parte de duas linhas atrás.
+    while (j < end && (open[j] || (j > 0 && open[j - 1]))) {
+      const row = rows[j + 1];
+      const above = rows[j];
+      let least = (row[0] = j + 1);
+      for (let i = 1; i <= size; i++) {
+        let cost = Math.min(
+          above[i] + 1,
+          row[i - 1] + 1,
+          above[i - 1] + (word[i - 1] === term[j] ? 0 : 1),
+        );
+        if (
+          i > 1 &&
+          j > 0 &&
+          word[i - 1] === term[j - 1] &&
+          word[i - 2] === term[j]
+        ) {
+          cost = Math.min(cost, rows[j - 1][i - 2] + 1);
+        }
+        row[i] = cost;
+        if (cost < least) least = cost;
+      }
+      j++;
+      best[j] = Math.min(best[j - 1], row[size]);
+      open[j] = least <= limit;
+    }
+    last = term;
+    depth = j;
+    const distance = best[j];
+    if (distance <= limit) {
+      const whole = j === term.length && rows[j][size] === distance;
+      near.set(term, { distance, whole });
+    }
+  }
+  return near;
 }
 
 export function createEngine(docs: SearchDoc[]): SearchEngine {
+  const vocabulary = new Set<string>();
   const index = new MiniSearch<SearchDoc & { id: number }>({
     fields: ["title", "description", "text"],
     tokenize: indexTokens,
-    processTerm: (term) => fold(term) || null,
+    processTerm: (token) => {
+      const term = fold(token);
+      if (term) vocabulary.add(term);
+      return term || null;
+    },
     // Na consulta o camelCase não se parte: "readF" é o começo de "readFile".
     // As palavras já chegam separadas e dobradas: "½" vira "1⁄2", que não
     // pode ser partido de novo.
-    searchOptions: { tokenize: (word) => [word], prefix: true, boost: BOOST },
+    searchOptions: {
+      tokenize: (word) => [word],
+      processTerm: (word) => word,
+      prefix: true,
+      boost: BOOST,
+    },
   });
   index.addAll(docs.map((doc, id) => ({ ...doc, id })));
+  const terms = [...vocabulary].sort();
+
+  const exact = (words: string[]) => {
+    const near = words.map(startsWith);
+    return index
+      .search({ combineWith: "AND", queries: words })
+      .map((result) => judge(result, near));
+  };
+
+  const similar = (words: string[]) => {
+    if (words.length > MAX_FUZZY_WORDS) return [];
+    const near: Nearness[] = [];
+    const queries = [];
+    for (const word of words) {
+      const limit = tolerance(word);
+      if (!limit) {
+        near.push(startsWith(word));
+        queries.push(word);
+        continue;
+      }
+      const close = nearTerms(word, terms, limit);
+      if (!close.size) return [];
+      near.push((term) => close.get(term));
+      queries.push({
+        combineWith: "OR" as const,
+        prefix: false,
+        queries: [...close.keys()],
+      });
+    }
+    return index
+      .search({ combineWith: "AND", queries })
+      .map((result) => judge(result, near));
+  };
 
   return {
     search(query) {
       const words = [...new Set(splitWords(query).map(fold))].filter(Boolean);
       if (!words.length) return { hits: [], total: 0, approximate: false };
 
-      let results = index
-        .search({ combineWith: "AND", queries: words })
-        .map((result) => ({ result, rank: rank(result, words) }))
-        .sort((a, b) => b.rank - a.rank || b.result.score - a.result.score)
-        .map(({ result }) => result);
-
-      let approximate = false;
-      if (!results.length && words.length <= MAX_FUZZY_WORDS) {
-        results = index.search({
-          combineWith: "AND",
-          queries: words.map(tolerant),
-        });
-        approximate = results.length > 0;
-      }
+      let results = exact(words);
+      const approximate = !results.length;
+      if (approximate) results = similar(words);
+      // Os mais próximos, o peso e, no empate, a pontuação.
+      results.sort(
+        (a, b) =>
+          a.distance - b.distance ||
+          b.rank - a.rank ||
+          b.result.score - a.result.score,
+      );
 
       return {
         hits: results
           .slice(0, MAX_HITS)
-          .map((result) =>
-            toHit(docs[result.id], new Set(result.terms), words),
-          ),
+          .map(({ result, found }) => toHit(docs[result.id], found)),
         total: results.length,
-        approximate,
+        approximate: approximate && results.length > 0,
       };
     },
   };

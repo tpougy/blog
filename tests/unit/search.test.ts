@@ -5,7 +5,7 @@ import {
   type SearchDoc,
   type Segment,
 } from "../../src/search/engine.ts";
-import { EN, PT } from "../fixtures/search-corpus.ts";
+import { EN, PT, bigCorpus, randomizer } from "../fixtures/search-corpus.ts";
 
 const join = (segments: Segment[]) => segments.map((s) => s.text).join("");
 const marked = (segments: Segment[]) =>
@@ -155,8 +155,11 @@ describe("consulta", () => {
     expect(response.approximate).toBe(true);
   });
 
-  test("palavra de 3 letras não tolera erro", () => {
-    expect(urls([doc("/a/", "Um", "git")], "gti")).toEqual([]);
+  test("palavra de 1 ou 2 letras não tolera erro", () => {
+    const docs = [doc("/a/", "Um", "git bun")];
+    for (const query of ["x", "gt", "ub", "git x"]) {
+      expect(urls(docs, query)).toEqual([]);
+    }
   });
 
   test("resultado exato não é aproximado, e nada achado também não", () => {
@@ -396,5 +399,270 @@ describe("caracteres de compatibilidade e símbolos", () => {
         shown,
       ]);
     }
+  });
+});
+
+describe("tolerância enquanto se digita", () => {
+  const corpus = [...PT, ...EN];
+  const alphabet = "abcdefghijklmnopqrstuvwxyz";
+
+  // A distância escrita de outro jeito, para conferir a do motor: gera tudo o
+  // que está a um erro de um começo da palavra.
+  const oneError = (word: string) => {
+    const all = new Set<string>();
+    for (let i = 0; i <= word.length; i++) {
+      all.add(word.slice(0, i) + word.slice(i + 1));
+      if (i + 1 < word.length) {
+        all.add(word.slice(0, i) + word[i + 1] + word[i] + word.slice(i + 2));
+      }
+      for (const letter of alphabet) {
+        all.add(word.slice(0, i) + letter + word.slice(i));
+        all.add(word.slice(0, i) + letter + word.slice(i + 1));
+      }
+    }
+    return all;
+  };
+
+  // Digita letra por letra e devolve os pedaços em que o texto some.
+  function losses(target: SearchDoc, typed: string) {
+    const engine = createEngine([target]);
+    const lost: string[] = [];
+    const letters = [...typed];
+    for (let n = 3; n <= letters.length; n++) {
+      const piece = letters.slice(0, n).join("");
+      const { hits } = engine.search(piece);
+      const shown = hits.flatMap((hit) => [...hit.title, ...hit.excerpt]);
+      if (!shown.some((segment) => segment.match)) lost.push(piece);
+    }
+    return lost;
+  }
+
+  test("palavras com erro nunca perdem o texto no meio", () => {
+    for (const [typed, word] of [
+      ["confguration", "configuration"],
+      ["cofniguration", "configuration"],
+      ["repistory", "repository"],
+      ["javscript", "JavaScript"],
+      ["componnents", "components"],
+      ["confguracao", "configuração"],
+      ["configuraçao", "configuração"],
+      ["programaçãp", "programação"],
+      ["asisncrona", "assíncrona"],
+      ["repostiório", "repositório"],
+      ["publicaão", "publicação"],
+    ]) {
+      const target = doc("/a/", "Um", `antes ${word} depois`);
+      expect(losses(target, typed), typed).toEqual([]);
+      const engine = createEngine([target]);
+      const { hits, approximate } = engine.search(typed);
+      expect(approximate || typed === "configuraçao", typed).toBe(true);
+      expect(marked(hits[0].excerpt), typed).toEqual([word]);
+    }
+  });
+
+  test("um erro em qualquer posição, em português e em inglês", () => {
+    const lost: string[] = [];
+    for (const word of [
+      "configuration",
+      "typing",
+      "cache",
+      "configuração",
+      "introdução",
+      "ação",
+    ]) {
+      const target = doc("/a/", "Um", word);
+      const letters = [...word];
+      for (let i = 0; i < letters.length; i++) {
+        const [before, after] = [letters.slice(0, i), letters.slice(i + 1)];
+        const typos = [
+          [...before, ...after],
+          [...before, "w", letters[i], ...after],
+          [...before, "w", ...after],
+        ];
+        if (after.length) {
+          typos.push([...before, after[0], letters[i], ...after.slice(1)]);
+        }
+        for (const typo of typos.map((all) => all.join(""))) {
+          for (const piece of losses(target, typo)) {
+            // Com 3 letras, a primeira precisa estar certa.
+            if (i === 0 && [...piece].length === 3) continue;
+            lost.push(`${piece} (${typo})`);
+          }
+        }
+      }
+    }
+    expect(lost).toEqual([]);
+  });
+
+  test("de 3 a 5 letras, exatamente os que estão a um erro", () => {
+    const engine = createEngine([doc("/a/", "Um", "planet")]);
+    for (const n of [3, 4, 5]) {
+      const near = new Set<string>();
+      for (const size of [n - 1, n, n + 1]) {
+        for (const one of oneError("planet".slice(0, size))) near.add(one);
+      }
+      const pieces = [...near].filter((piece) => piece.length === n);
+      expect(pieces.length).toBeGreaterThan(50);
+      for (const piece of pieces) {
+        const total = n === 3 && piece[0] !== "p" ? 0 : 1;
+        expect(engine.search(piece).total, piece).toBe(total);
+      }
+    }
+    // Dois erros é demais até 5 letras, e o limite a partir de 6.
+    expect(engine.search("plxxe").total).toBe(0);
+    expect(engine.search("plxxet").total).toBe(1);
+    expect(engine.search("pxxxet").total).toBe(0);
+  });
+
+  test("com 3 letras, a primeira precisa estar certa", () => {
+    const docs = [doc("/a/", "Um", "git")];
+    expect(urls(docs, "gti")).toEqual(["/a/"]);
+    expect(urls(docs, "gut")).toEqual(["/a/"]);
+    expect(urls(docs, "igt")).toEqual([]);
+    expect(urls(docs, "fit")).toEqual([]);
+  });
+
+  test("o que não parece nada não acha nada", () => {
+    const engine = createEngine(corpus);
+    for (const query of ["xyzwk", "qqqqzzzz", "wvxkjq", "zzzzzzzzzzzz"]) {
+      expect(engine.search(query).total, query).toBe(0);
+    }
+  });
+
+  test("os mais próximos vêm antes; no empate, a ordem de sempre", () => {
+    const docs = [
+      doc("/longe/", "Confinuration", "nada"),
+      doc("/texto/", "Um", "configuration"),
+      doc("/titulo/", "Configuration", "nada"),
+      doc("/comeco/", "Dois", "configurations configurations"),
+    ];
+    const engine = createEngine(docs);
+    // "confguration" está a 1 erro de "configuration", a 2 de "confinuration".
+    expect(engine.search("confguration").hits.map((hit) => hit.url)).toEqual([
+      "/titulo/",
+      "/texto/",
+      "/comeco/",
+      "/longe/",
+    ]);
+  });
+
+  test("o destaque é o da palavra mais próxima de cada texto", () => {
+    const text = "conto da configuration sem confirmation";
+    const { hits } = createEngine([doc("/a/", "Um", text)]).search(
+      "configurtion",
+    );
+    expect(marked(hits[0].excerpt)).toEqual(["configuration"]);
+  });
+
+  test("duas palavras, uma com erro", () => {
+    const docs = [
+      doc("/a/", "Um", "node configuration"),
+      doc("/b/", "Dois", "configuration"),
+      doc("/c/", "Tres", "node"),
+    ];
+    const engine = createEngine(docs);
+    for (const query of ["node confguration", "confguration node"]) {
+      const response = engine.search(query);
+      expect(response.hits.map((hit) => hit.url)).toEqual(["/a/"]);
+      expect(response.approximate).toBe(true);
+      expect(marked(response.hits[0].excerpt)).toEqual([
+        "node",
+        "configuration",
+      ]);
+    }
+    const typed = "node confguration";
+    for (let n = 1; n <= typed.length; n++) {
+      expect(urls(docs, typed.slice(0, n)), typed.slice(0, n)).toContain("/a/");
+    }
+  });
+
+  test("palavras certas não mudam: nada de parecidos ao lado delas", () => {
+    const docs = [
+      doc("/a/", "Um", "cache"),
+      doc("/b/", "Dois", "cachorro"),
+      doc("/c/", "Tres", "caixa"),
+    ];
+    const response = createEngine(docs).search("cache");
+    expect(response.hits.map((hit) => hit.url)).toEqual(["/a/"]);
+    expect(response.approximate).toBe(false);
+  });
+
+  // Folga grande: o que se quer pegar aqui é o custo que explode.
+  test("rápida com 100 textos de 8 KB e consultas longas", () => {
+    const engine = createEngine(bigCorpus());
+    for (const query of [
+      "cxt",
+      "cofn",
+      "confguration",
+      "qzxjwv",
+      "confguratoin ".repeat(400),
+      "x".repeat(20_000),
+      "confguraton repistory javscript componnents cachw nodw typw tesw",
+      Array.from({ length: 20 }, (_, i) => `cq${alphabet[i]}`).join(" "),
+      Array.from({ length: 2000 }, (_, i) => `palavrq${i}`).join(" "),
+    ]) {
+      const start = performance.now();
+      engine.search(query);
+      expect(performance.now() - start, query.slice(0, 40)).toBeLessThan(250);
+    }
+  });
+});
+
+describe("nomes em camelCase muito longos ou ambíguos", () => {
+  test("um token de 20.000 caracteres não pesa", () => {
+    // Base64 de mentira, com maiúsculas e minúsculas alternadas.
+    const random = randomizer(7);
+    const letters =
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    const token = Array.from(
+      { length: 20_000 },
+      () => letters[random(letters.length)],
+    ).join("");
+    const start = performance.now();
+    const engine = createEngine([
+      doc("/a/", "Um", `const x = ${token} agulha`),
+    ]);
+    const { hits } = engine.search(token.slice(0, 12));
+    expect(performance.now() - start).toBeLessThan(200);
+    expect(join(hits[0].excerpt).length).toBeLessThanOrEqual(200);
+    expect(engine.search("agulha").total).toBe(1);
+  });
+
+  test("os finais valem até 100 caracteres", () => {
+    const name = (length: number) => `abre${"MeioFim".padEnd(length - 4, "x")}`;
+    expect(name(100)).toHaveLength(100);
+    // "MeioFim..." só existe como final: as partes são "Meio" e "Fim...".
+    const query = "meiofim";
+    const inside = createEngine([doc("/a/", "Um", name(100))]).search(query);
+    expect(inside.total).toBe(1);
+    expect(inside.approximate).toBe(false);
+    expect(marked(inside.hits[0].excerpt)).toEqual([name(100).slice(4)]);
+    expect(urls([doc("/a/", "Um", name(101))], query)).toEqual([]);
+  });
+
+  test.each([
+    ["XMLIsValid", "isValid", "IsValid"],
+    ["XMLIsValid", "valid", "Valid"],
+    ["XMLIsValid", "xmlis", "XMLIsValid"],
+    ["DBAsJSON", "asJson", "AsJSON"],
+    ["DBAsJSON", "as", "AsJSON"],
+    ["DBAsJSON", "json", "JSON"],
+    ["URLsList", "urls", "URLsList"],
+    ["URLsList", "list", "List"],
+    ["parseURLs", "urls", "URLs"],
+    ["parseURLsNow", "urls", "URLsNow"],
+    ["parseXMLIsValid", "isvalid", "IsValid"],
+    ["parseXMLIsValid", "xml", "XMLIsValid"],
+  ])("%s é achado por %s, sem aproximar", (name, query, shown) => {
+    const response = createEngine([doc("/a/", "Um", `usa ${name}()`)]).search(
+      query,
+    );
+    expect(response.total).toBe(1);
+    expect(response.approximate).toBe(false);
+    expect(marked(response.hits[0].excerpt)).toEqual([shown]);
+  });
+
+  test("parseURLs não ganha um pedaço Ls", () => {
+    expect(urls([doc("/a/", "Um", "parseURLs")], "ls")).toEqual([]);
   });
 });
