@@ -46,13 +46,14 @@ type Props = CollectionEntry<"posts">;
   description={post.data.description}
 >
   <Container pagefindBody={true}>
-    <div class="mb-[34px]" data-pagefind-ignore>
+    <div class="mb-[34px]" data-pagefind-ignore data-search-ignore>
       <BackToPrev href={`/${lang}/blog`} />
     </div>
     <div class="mb-[34px]">
       <div
         class="mb-2.5 flex flex-wrap items-center gap-x-1.5 text-soft"
         data-pagefind-ignore
+        data-search-ignore
       >
         <FormattedDate date={post.data.date} lang={lang} />
         &middot;

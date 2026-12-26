@@ -41,9 +41,11 @@
         "eslint": "^8.57.1",
         "eslint-plugin-astro": "^0.32.0",
         "eslint-plugin-jsx-a11y": "^6.10.2",
+        "hast-util-from-html": "2.1.0",
         "loadsh": "^0.0.4",
         "lodash-es": "^4.17.21",
         "mdsvex": "1.2.0",
+        "minisearch": "7.3.0",
         "postcss": "8.5.35",
         "react": "^18.3.1",
         "react-dom": "18.3.1",
@@ -1467,6 +1469,8 @@
     "minimist": ["minimist@1.2.8", "", {}, "sha512-2yyAR8qBkN3YuheJanUpWC5U3bb5osDywNB8RzDVlDwDHbocAJveqqj1u8+SVD7jkWT4yvsHCpWqqWqAxb0zCA=="],
 
     "minipass": ["minipass@4.2.8", "", {}, "sha512-fNzuVyifolSLFL4NzpF+wEF4qrgqaaKX0haXPQEdQ7NKAN+WecoKMHV09YcuL/DHxrUsYQOK3MiuDf7Ip2OXfQ=="],
+
+    "minisearch": ["minisearch@7.3.0", "", {}, "sha512-dFOn261UbRa6cNNnqBCclMQhxfsCKj1RoiYADll9z38mk0Usk791AASyc3iznUCXTmzRu7W0Gpd+tQJ6hlzKdQ=="],
 
     "minizlib": ["minizlib@2.1.2", "", { "dependencies": { "minipass": "^3.0.0", "yallist": "^4.0.0" } }, "sha512-bAxsR8BVfj60DWXHE3u30oHzfl4G7khkSuPW+qvpd7jFRHm7dLxOjUk1EHACJ/hxLY8phGJ0YhYHZo7jil7Qdg=="],
 

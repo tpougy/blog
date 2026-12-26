@@ -10,6 +10,7 @@ const { pagefindBody: pagefindBody = false } = Astro.props;
 
 <div
   data-pagefind-body={pagefindBody || undefined}
+  data-search-body={pagefindBody || undefined}
   class="mx-auto max-w-screen-md px-5"
 >
   <slot />
