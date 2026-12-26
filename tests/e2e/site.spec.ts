@@ -118,3 +118,25 @@ test("o RSS e o sitemap respondem", async ({ request }) => {
     expect((await request.get(path)).status(), path).toBe(200);
   }
 });
+
+test("todo item do RSS aponta para uma página que existe", async ({
+  request,
+}) => {
+  const feed = await (await request.get("/rss.xml")).text();
+  const items = feed.match(/<item>[^]*?<\/item>/g) ?? [];
+  expect(items.length).toBeGreaterThan(0);
+  const tag = (item: string, name: string) =>
+    item.match(new RegExp(`<${name}[^>]*>([^<]*)</${name}>`))![1];
+
+  const links = items.map((item) => tag(item, "link"));
+  // O mesmo slug existe nos dois idiomas: cada item tem o seu link e o seu guid.
+  expect(new Set(links).size).toBe(items.length);
+  expect(new Set(items.map((item) => tag(item, "guid"))).size).toBe(
+    items.length,
+  );
+  for (const link of links) {
+    const { pathname } = new URL(link);
+    expect(pathname).toMatch(/^\/(en|pt)\/(blog|projects)\/[^/]+\/$/);
+    expect((await request.get(pathname)).status(), pathname).toBe(200);
+  }
+});

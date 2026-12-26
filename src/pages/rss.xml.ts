@@ -1,13 +1,16 @@
 import rss from "@astrojs/rss";
 import { getCollection } from "astro:content";
 import { HOME } from "@consts";
+import { getLangFromSlug, getPureSlug } from "@i18n/utils";
 
 type Context = {
   site: string;
 };
 
 export async function GET(context: Context) {
-  const blog = (await getCollection("posts")).filter((post) => !post.data.draft);
+  const blog = (await getCollection("posts")).filter(
+    (post) => !post.data.draft,
+  );
 
   const projects = (await getCollection("projects")).filter(
     (project) => !project.data.draft,
@@ -23,12 +26,11 @@ export async function GET(context: Context) {
     site: context.site,
     items: items.map((item) => {
       const urlSegment = item.collection === "posts" ? "blog" : item.collection;
-      const slug = item.id.split("/")[1];
       return {
         title: item.data.title,
         description: item.data.description,
         pubDate: item.data.date,
-        link: `/${urlSegment}/${slug}/`,
+        link: `/${getLangFromSlug(item.id)}/${urlSegment}/${getPureSlug(item.id)}/`,
       };
     }),
   });
