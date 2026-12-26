@@ -42,7 +42,7 @@ const { enableComments = false, pageId, pageUrl, pageTitle } = Astro.props;
           {`|`}
           {SITE.NAME}
           <Link
-            href="https://github.com/tpougy/tpougy.github.io"
+            href={SITE.REPO_URL}
             underline={false}
             class="hover:bg-accent hover:text-black"
             aria-label="GitHub"

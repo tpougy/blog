@@ -212,3 +212,14 @@ test("o sitemap não lista as páginas 404", async ({ request }) => {
   expect(sitemap).toContain("/pt/");
   expect(sitemap).not.toContain("404");
 });
+
+for (const lang of ["en", "pt"]) {
+  test(`${lang}: o link do GitHub no rodapé é o do repositório do blog`, async ({
+    page,
+  }) => {
+    await page.goto(`/${lang}/`);
+    await expect(
+      page.locator(`footer a[aria-label="GitHub"]`),
+    ).toHaveAttribute("href", "https://github.com/tpougy/blog");
+  });
+}
