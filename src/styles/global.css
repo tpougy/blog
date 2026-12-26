@@ -21,10 +21,12 @@
   transition-duration: 90ms;
 }
 
-/* O filho com cor própria também fica preto sobre o roxo. */
+/* O filho com cor própria também fica preto sobre o roxo. O !important é para
+   ganhar das utilitárias de cor, como dark:text-white e hover:dark:text-white,
+   que vêm depois e têm especificidade igual ou maior. */
 .press:active,
 .press:active * {
-  color: #000;
+  color: #000 !important;
 }
 
 .press:active {
@@ -37,7 +39,7 @@
 @media (hover: hover) {
   .press:hover,
   .press:hover * {
-    color: #000;
+    color: #000 !important;
   }
 
   .press:hover {

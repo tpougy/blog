@@ -118,6 +118,26 @@ test.describe("com mouse", () => {
   });
 });
 
+test.describe("com mouse, no tema escuro", () => {
+  test.use({ colorScheme: "dark" });
+
+  // O site tem cores que só valem no escuro, e elas não podem ganhar do preto.
+  test(".press fica preto mesmo com cor própria do tema", async ({ page }) => {
+    const press = await addPress(page);
+    await press.evaluate((link) => {
+      link.classList.add("dark:text-white", "hover:dark:text-white");
+      link.innerHTML = `direto <span class="dark:text-white">no filho</span>`;
+    });
+    const child = press.locator("span");
+    await expect(press).toHaveCSS("color", white);
+    await expect(child).toHaveCSS("color", white);
+    await press.hover();
+    await expect(press).toHaveCSS("background-color", accent);
+    await expect(press).toHaveCSS("color", black);
+    await expect(child).toHaveCSS("color", black);
+  });
+});
+
 test.describe("ao toque", () => {
   test.use({
     colorScheme: "light",
