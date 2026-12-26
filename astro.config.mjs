@@ -50,7 +50,14 @@ export default defineConfig({
     // O mesmo que o pagefind.yml faz para o `bun pagefind` do build.sh: sem
     // isto, o índice gerado aqui sobraria no dist/ com os números de linha.
     pagefind({
-      indexConfig: { excludeSelectors: ["pre.twinkleplop .ln"] },
+      indexConfig: {
+        excludeSelectors: [
+          "pre.twinkleplop .ln",
+          ".expressive-code .copy",
+          ".expressive-code .gutter",
+          ".expressive-code .sr-only",
+        ],
+      },
     }),
   ],
   vite: {

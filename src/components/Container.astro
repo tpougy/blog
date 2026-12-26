@@ -4,8 +4,13 @@ type Props = {
 };
 
 const { pagefindBody: pagefindBody = false } = Astro.props;
+// O Pagefind só olha se o atributo existe: "false" também indexaria, por isso
+// ele sai só quando é verdadeiro.
 ---
 
-<div data-pagefind-body={pagefindBody} class="mx-auto max-w-screen-md px-5">
+<div
+  data-pagefind-body={pagefindBody || undefined}
+  class="mx-auto max-w-screen-md px-5"
+>
   <slot />
 </div>

@@ -40,11 +40,14 @@ const { Content } = await render(project);
 
 <PageLayout title={project.data.title} description={project.data.description}>
   <Container pagefindBody={true}>
-    <div class="mb-[34px]">
+    <div class="mb-[34px]" data-pagefind-ignore>
       <BackToPrev href={`/${lang}/projects`} />
     </div>
     <div class="mb-[34px]">
-      <div class="mb-2.5 flex flex-wrap items-center gap-x-1.5 text-soft">
+      <div
+        class="mb-2.5 flex flex-wrap items-center gap-x-1.5 text-soft"
+        data-pagefind-ignore
+      >
         <FormattedDate date={project.data.date} lang={lang} />
         &middot;
         <span>{readingTime(project.body, lang)}</span>

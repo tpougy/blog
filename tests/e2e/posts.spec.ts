@@ -1058,3 +1058,99 @@ for (const lang of ["en", "pt"] as const) {
     });
   });
 }
+
+for (const lang of ["en", "pt"] as const) {
+  for (const path of ["blog/02-texto/", "projects/project-1/"]) {
+    test(`/${lang}/${path}: endereço e código compridos quebram na coluna`, async ({
+      page,
+    }) => {
+      for (const width of [360, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto(`/${lang}/${path}`);
+        await page.evaluate(() => document.fonts.ready);
+        // O fixture tem os dois.
+        await expect(
+          page.locator("article li", { hasText: "endereco-comprido" }),
+        ).toBeVisible();
+        await expect(
+          page.locator("article code", { hasText: "codigoComprido" }),
+        ).toBeVisible();
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+          `${width}px`,
+        ).toBeLessThanOrEqual(width);
+      }
+    });
+  }
+}
+
+// O que o Pagefind guardou: os endereços achados e o texto de cada um.
+async function indexed(page: Page, query: string | null) {
+  return page.evaluate(async (query) => {
+    const path = "/pagefind/pagefind.js";
+    const pagefind = await import(/* @vite-ignore */ path);
+    const { results } = await pagefind.search(query);
+    return Promise.all(
+      results.map(async (result: { data(): Promise<object> }) => {
+        const data = (await result.data()) as {
+          url: string;
+          content: string;
+          excerpt: string;
+        };
+        return {
+          url: data.url,
+          content: data.content,
+          excerpt: data.excerpt,
+        };
+      }),
+    );
+  }, query);
+}
+
+for (const lang of ["en", "pt"] as const) {
+  test.describe(`${lang}: o índice da busca`, () => {
+    test.skip(process.env.E2E_SERVER === "dev", "o índice só existe no build");
+
+    test("o código do projeto entra sem rótulos nem números", async ({
+      page,
+    }) => {
+      await page.goto(`/${lang}/search/`);
+      const found = await indexed(page, "semTitulo");
+      const project = found.find(
+        (r) => r.url === `/${lang}/projects/project-1/`,
+      )!;
+      expect(project.content).toContain("const semTitulo = true;");
+      expect(project.content).toContain("bun install");
+      for (const text of [project.content, project.excerpt]) {
+        expect(text).not.toMatch(
+          /copiar|copiado|\bcopy\b|copied|Copiar código|Copy code/i,
+        );
+        expect(text).not.toMatch(/Janela de terminal|Terminal window/);
+        expect(text).not.toMatch(/\d\s*(const|export|return)\b/);
+      }
+    });
+
+    test("o post começa pelo próprio texto, sem o que é da página", async ({
+      page,
+    }) => {
+      await page.goto(`/${lang}/search/`);
+      const [post] = await indexed(page, `quokka${lang}`);
+      expect(post.url).toBe(`/${lang}/blog/02-texto/`);
+      // O título continua pesquisável, e vem primeiro.
+      expect(post.content).toMatch(
+        new RegExp(`^Texto\\.? ${lang.toUpperCase()} Text with`),
+      );
+      expect(post.content).not.toMatch(/Voltar|\bBack\b|min\. |2024|©|tpougy/);
+    });
+
+    test("só posts e projetos são resultados", async ({ page }) => {
+      await page.goto(`/${lang}/search/`);
+      // null: todas as páginas do índice.
+      const urls = (await indexed(page, null)).map((r) => r.url);
+      expect(urls.length).toBeGreaterThan(0);
+      for (const url of urls) {
+        expect(url).toMatch(new RegExp(`^/${lang}/(blog|projects)/[^/]+/$`));
+      }
+    });
+  });
+}

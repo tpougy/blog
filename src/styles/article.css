@@ -5,6 +5,9 @@ article {
   @apply prose max-w-full prose-img:mx-auto prose-img:my-auto;
   font-size: 16px;
   line-height: 26px;
+  /* Um endereço ou um código sem espaços quebra na coluna. Os blocos de código
+     (white-space: pre) e as tabelas continuam rolando. */
+  overflow-wrap: break-word;
   /* As cores do Typography passam a ser as do site, nos dois temas. */
   --tw-prose-body: var(--ink);
   --tw-prose-headings: var(--strong);
@@ -70,6 +73,11 @@ article a {
   font-weight: inherit;
   text-decoration: underline 2px var(--accent);
   text-underline-offset: 4px;
+}
+
+/* Um botão dentro do texto não é um link do texto. */
+article a.press {
+  text-decoration: none;
 }
 
 @media (hover: hover) {

@@ -43,11 +43,14 @@ type Props = CollectionEntry<"posts">;
   enableComments={true}
 >
   <Container pagefindBody={true}>
-    <div class="mb-[34px]">
+    <div class="mb-[34px]" data-pagefind-ignore>
       <BackToPrev href={`/${lang}/blog`} />
     </div>
     <div class="mb-[34px]">
-      <div class="mb-2.5 flex flex-wrap items-center gap-x-1.5 text-soft">
+      <div
+        class="mb-2.5 flex flex-wrap items-center gap-x-1.5 text-soft"
+        data-pagefind-ignore
+      >
         <FormattedDate date={post.data.date} lang={lang} />
         &middot;
         <span>{readingTime(post.body, lang)}</span>
