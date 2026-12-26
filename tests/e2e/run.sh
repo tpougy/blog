@@ -13,6 +13,9 @@ fi
 cd "$(dirname "$0")/../.."
 source tests/e2e/content-guard.sh
 install_fixture_images
+# O store do servidor de dev, que o --force do build não limpa e que guarda HTML
+# apontando para folhas de estilo antigas.
+rm -f .astro/data-store.json
 
 if [[ $mode == clone ]]; then
   CONTENT_SOURCE=tests/fixtures/content bash build.sh
@@ -34,8 +37,8 @@ else
   ln -s "$scratch/content" content
   # Sem o build.sh, as dependências do conteúdo são instaladas aqui.
   (cd content && bun install --frozen-lockfile)
-  bun astro sync
-  bun astro build
+  bun astro sync --force
+  bun astro build --force
   bun pagefind --site dist
 fi
 

@@ -65,8 +65,12 @@ if [[ -f content/package.json ]]; then
 fi
 
 echo "Building..."
-bun astro sync
-bun astro build
+# --force: o Astro guarda o HTML dos .md em node_modules/.astro, que o Cloudflare
+# traz de volta entre builds, e não vê mudanças nas opções do Expressive Code: a
+# página ficaria apontando para uma folha de estilo que não existe mais. O cache
+# de imagens fica.
+bun astro sync --force
+bun astro build --force
 bun pagefind --site dist
 
 echo "Build complete."

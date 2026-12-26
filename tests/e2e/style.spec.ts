@@ -109,6 +109,31 @@ for (const route of routes) {
   });
 }
 
+// Um HTML velho, guardado em cache, apontaria para uma folha que não existe mais.
+for (const lang of ["en", "pt"]) {
+  test(`${lang}: as folhas de estilo dos projetos existem`, async ({
+    page,
+    request,
+  }) => {
+    await page.goto(`/${lang}/projects/`);
+    const projects = await page
+      .locator(`main a[href^="/${lang}/projects/"]`)
+      .evaluateAll((links) => links.map((a) => a.getAttribute("href")!));
+    expect(projects.length).toBeGreaterThan(0);
+    for (const project of projects) {
+      await page.goto(project);
+      const sheets = await page
+        .locator(`link[rel="stylesheet"]`)
+        .evaluateAll((links) => links.map((l) => l.getAttribute("href")!));
+      expect(sheets.length, project).toBeGreaterThan(0);
+      for (const sheet of sheets) {
+        const response = await request.get(sheet);
+        expect(response.status(), `${project} ${sheet}`).toBe(200);
+      }
+    }
+  });
+}
+
 test("o título da página inicial é a saudação", async ({ page }) => {
   await page.goto("/pt/");
   await expect(page.locator("h1")).toHaveText("Bem vindo ao meu Blog!");
