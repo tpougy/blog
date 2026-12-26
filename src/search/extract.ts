@@ -9,12 +9,12 @@ const BLOCKS = new Set(
     "address article aside blockquote br caption dd details dialog div dl dt " +
     "fieldset figcaption figure footer h1 h2 h3 h4 h5 h6 header hr li main " +
     "nav ol p pre section summary table tbody td text tfoot th thead tr ul " +
-    "svg img picture video iframe"
+    "svg img picture video iframe option label textarea select"
   ).split(" "),
 );
 const SKIPPED = new Set(["button", "script", "style"]);
 // Números de linha e texto só para leitor de tela.
-const SKIPPED_CLASSES = ["ln", "gutter", "sr-only"];
+const SPLICED = ["ln", "sr-only"];
 
 const classesOf = (node: Element) =>
   (node.properties.className as string[] | undefined) ?? [];
@@ -38,14 +38,19 @@ function collect(
   inExpressiveCode = false,
 ) {
   if (node.type === "text") out.push(node.value);
-  if (node.type !== "element" || node === skip) return;
+  if (node.type !== "element") return;
   const classes = classesOf(node);
+  // Estes podem estar no meio de uma linha de código, que não podem partir.
+  if (SPLICED.some((name) => classes.includes(name))) return;
   if (
+    node === skip ||
     SKIPPED.has(node.tagName) ||
     node.properties.dataSearchIgnore !== undefined ||
-    SKIPPED_CLASSES.some((name) => classes.includes(name)) ||
+    classes.includes("gutter") ||
     (inExpressiveCode && classes.includes("copy"))
   ) {
+    // O que sai do meio não pode colar os vizinhos.
+    out.push(" ");
     return;
   }
   // "l" é uma linha de código dos posts.

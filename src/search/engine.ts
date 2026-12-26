@@ -36,28 +36,35 @@ const MAX_FUZZY_LENGTH = 40;
 
 const BOOST: Record<string, number> = { title: 4, description: 2, text: 1 };
 
-// Os acentos soltos (\p{M}) fazem parte da palavra.
-const WORD = /[\p{L}\p{N}\p{M}]+/gu;
-// Fronteiras de camelCase: "readFile" e "XMLParser". Exige duas minúsculas no
-// segundo caso para "URLs" não se partir.
+// Começa por letra ou número; os acentos soltos (\p{M}) seguem na palavra. Assim
+// o seletor de "⚠️Atenção" não entra nela.
+const WORD = /[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu;
+// Fronteiras de camelCase: "readFile", "XMLParser" e "XMLId". O plural de uma
+// sigla ("URLs") não se parte.
 const CAMEL =
-  /(?<=[\p{Ll}\p{N}]\p{M}*)(?=\p{Lu})|(?<=\p{Lu}\p{M}*)(?=\p{Lu}\p{M}*\p{Ll}\p{M}*\p{Ll})/u;
+  /(?<=[\p{Ll}\p{N}]\p{M}*)(?=\p{Lu})|(?<=\p{Lu}\p{M}*)(?=\p{Lu}\p{M}*\p{Ll})(?!\p{Lu}\p{M}*s(?![\p{Ll}\p{M}]))/u;
 
-// Minúsculas e sem acento.
+// Minúsculas, sem acento e sem formas de compatibilidade ("ﬁ", "º", "ß").
 const fold = (word: string) =>
   word
+    .normalize("NFKD")
     .toLowerCase()
-    .normalize("NFD")
     .replace(/\p{M}/gu, "")
+    .replaceAll("ß", "ss")
     .replaceAll("ς", "σ");
 
 const splitWords = (text: string): string[] => text.match(WORD) ?? [];
 
-// No índice, camelCase entra inteiro e em partes.
+// No índice, camelCase entra inteiro, em partes e em cada final que começa numa
+// parte, para "userNam" achar "getUserName".
 function indexTokens(text: string): string[] {
   return splitWords(text).flatMap((word) => {
     const parts = word.split(CAMEL);
-    return parts.length > 1 ? [word, ...parts] : [word];
+    if (parts.length === 1) return [word];
+    const endings = parts
+      .slice(1, -1)
+      .map((_, i) => parts.slice(i + 1).join(""));
+    return [word, ...parts, ...endings];
   });
 }
 
@@ -69,17 +76,19 @@ interface Occurrence {
 }
 
 // Onde os termos achados aparecem no texto original: a palavra inteira ou, se
-// só uma parte do camelCase foi achada, a parte.
+// não, o final do camelCase ou a parte que foi achada.
 function occurrences(
   text: string,
   terms: Set<string>,
   words: string[],
 ): Occurrence[] {
   const found: Occurrence[] = [];
-  const add = (piece: string, start: number) => {
+  // `inner` são as partes que o pedaço cobre: os termos delas também contam.
+  const add = (piece: string, start: number, inner: string[] = []) => {
     const term = fold(piece);
     if (!terms.has(term)) return false;
-    const keys = words.filter((word) => term.startsWith(word));
+    const shown = [term, ...inner.map(fold)];
+    const keys = words.filter((word) => shown.some((t) => t.startsWith(word)));
     found.push({
       start,
       end: start + piece.length,
@@ -90,7 +99,10 @@ function occurrences(
   for (const match of text.matchAll(WORD)) {
     if (add(match[0], match.index)) continue;
     let start = match.index;
-    for (const part of match[0].split(CAMEL)) {
+    const parts = match[0].split(CAMEL);
+    for (const [i, part] of parts.entries()) {
+      const rest = parts.slice(i);
+      if (i > 0 && add(rest.join(""), start, rest)) break;
       add(part, start);
       start += part.length;
     }
@@ -249,7 +261,9 @@ export function createEngine(docs: SearchDoc[]): SearchEngine {
     tokenize: indexTokens,
     processTerm: (term) => fold(term) || null,
     // Na consulta o camelCase não se parte: "readF" é o começo de "readFile".
-    searchOptions: { tokenize: splitWords, prefix: true, boost: BOOST },
+    // As palavras já chegam separadas e dobradas: "½" vira "1⁄2", que não
+    // pode ser partido de novo.
+    searchOptions: { tokenize: (word) => [word], prefix: true, boost: BOOST },
   });
   index.addAll(docs.map((doc, id) => ({ ...doc, id })));
 

@@ -307,3 +307,94 @@ test("no máximo MAX_HITS cartões, com o total inteiro", () => {
   expect(response.hits).toHaveLength(MAX_HITS);
   expect(response.total).toBe(33);
 });
+
+describe("camelCase: completar a partir de qualquer parte", () => {
+  // Fronteiras marcadas à mão, sem a regra do motor.
+  const names = [
+    "get|User|Name",
+    "XML|Http|Request",
+    "HTML|Input|Element",
+    "use|Effect|Once",
+    "on|Click|Outside",
+    "get|Element|By|Id",
+    "parse|XML|Id",
+    "is|A|Valid|Token",
+    "to|JSON|String",
+    "s3|Client|Config",
+  ];
+
+  test("todo começo de cada trecho que abre numa fronteira acha o texto", () => {
+    const lost: string[] = [];
+    for (const marked of names) {
+      const parts = marked.split("|");
+      const name = parts.join("");
+      const engine = createEngine([doc("/a/", "Um", `chame ${name}() aqui`)]);
+      for (let i = 0; i < parts.length; i++) {
+        const letters = [...parts.slice(i).join("")];
+        for (let n = 1; n <= letters.length; n++) {
+          const query = letters.slice(0, n).join("");
+          const response = engine.search(query);
+          if (response.approximate || !response.total) lost.push(query);
+        }
+      }
+    }
+    expect(lost).toEqual([]);
+  });
+
+  test("o destaque vai da parte achada até o fim do nome", () => {
+    const d = doc("/a/", "Um", "chame getUserName() aqui");
+    for (const query of ["userNam", "user", "user name"]) {
+      expect(marked(createEngine([d]).search(query).hits[0].excerpt)).toEqual([
+        "UserName",
+      ]);
+    }
+    expect(marked(createEngine([d]).search("name").hits[0].excerpt)).toEqual([
+      "Name",
+    ]);
+  });
+
+  test("os termos dentro do trecho do nome contam para a janela", () => {
+    const filler = Array.from({ length: 40 }, (_, i) => `palavra${i}`).join(
+      " ",
+    );
+    const text = `user ${filler} getUserName ${filler}`;
+    const hit = createEngine([doc("/a/", "Um", text)]).search("user name");
+    expect(join(hit.hits[0].excerpt)).toContain("getUserName");
+  });
+
+  test("plural de sigla não se parte", () => {
+    expect(urls([doc("/a/", "Um", "duas URLs")], "ls")).toEqual([]);
+  });
+});
+
+describe("caracteres de compatibilidade e símbolos", () => {
+  test.each([
+    ["fim", "o ﬁm"],
+    ["1o", "o 1º lugar"],
+    ["strasse", "na Straße"],
+    ["Straß", "na STRASSE"],
+    ["½", "só ½ xícara"],
+    ["atencao", "⚠️Atenção"],
+  ])("%s acha %s, sem aproximar", (query, text) => {
+    const response = createEngine([doc("/a/", "Um", text)]).search(query);
+    expect(response.total).toBe(1);
+    expect(response.approximate).toBe(false);
+  });
+
+  test("o destaque fica no texto original", () => {
+    const excerpt = (text: string, query: string) =>
+      createEngine([doc("/a/", "Um", text)]).search(query).hits[0].excerpt;
+    for (const [text, query, shown] of [
+      ["o ﬁm da Straße ⚠️Atenção 1º", "fim", "ﬁm"],
+      ["o ﬁm da Straße ⚠️Atenção 1º", "strass", "Straße"],
+      ["o ﬁm da Straße ⚠️Atenção 1º", "aten", "Atenção"],
+      ["o ﬁm da Straße ⚠️Atenção 1º", "1o", "1º"],
+    ]) {
+      const segments = excerpt(text, query);
+      expect(join(segments)).toBe(text);
+      expect(segments.filter((s) => s.match).map((s) => s.text)).toEqual([
+        shown,
+      ]);
+    }
+  });
+});

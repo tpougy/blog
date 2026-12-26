@@ -86,6 +86,25 @@ describe("extractDoc", () => {
     ).toBe("um dois t três");
   });
 
+  test("o que sai não cola os vizinhos", () => {
+    expect(
+      textOf("um<button>x</button>dois<span data-search-ignore>y</span>três"),
+    ).toBe("um dois três");
+    expect(textOf("a<script>1</script>b<style>i{}</style>c")).toBe("a b c");
+    expect(
+      textOf("<select><option>um</option><option>dois</option></select>"),
+    ).toBe("um dois");
+    expect(textOf("<label>a</label><textarea>b</textarea>c")).toBe("a b c");
+  });
+
+  test("número de linha e texto de leitor de tela não partem a linha", () => {
+    expect(
+      textOf(
+        "<p>con<span class='ln'>1</span>fi<span class='sr-only'>x</span>g</p>",
+      ),
+    ).toBe("config");
+  });
+
   test("entidades e espaços", () => {
     expect(
       textOf("<p>  a &lt; b &amp;&amp;\n\n c&nbsp;d co&shy;mum </p>"),
