@@ -24,11 +24,17 @@
     }
   });
 
+  // Conta as buscas: só a resposta da última pode mudar a lista.
+  let lastSearch = 0;
+
   // Executa a busca com debounce
   const performSearch = debounce(async () => {
+    const search = ++lastSearch;
     if (query.trim().length > 0 && pagefind) {
       const searchResponse = await pagefind.debouncedSearch(query, {}, 100);
-      results = searchResponse?.results || [];
+      // null: o Pagefind descartou a busca por haver outra mais nova.
+      if (search !== lastSearch || searchResponse === null) return;
+      results = searchResponse.results;
     } else {
       results = [];
     }
@@ -51,7 +57,7 @@
 
   <div class="flex flex-col gap-[18px]">
     {#if results.length > 0}
-      {#each results as result}
+      {#each results as result (result.id)}
         <SearchResult {result} />
       {/each}
     {/if}

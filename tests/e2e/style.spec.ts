@@ -531,3 +531,138 @@ for (const [lang, title, nickname, email, reply, badge] of [
     });
   });
 }
+
+// Um Pagefind de mentira: o teste decide quando cada consulta, e os dados de
+// cada resultado, respondem.
+const fakePagefind = `
+  const pending = {};
+  const slow = {};
+  export async function init() {}
+  export function debouncedSearch(query) {
+    return new Promise((resolve) => (pending[query] = resolve));
+  }
+  const result = ({ id, name, wait }) => {
+    const data = {
+      url: "/pt/" + name + "/",
+      meta: { title: "Título " + name },
+      excerpt: "Trecho " + name,
+    };
+    return {
+      id,
+      data: () =>
+        wait
+          ? new Promise((resolve) => (slow[name] = () => resolve(data)))
+          : Promise.resolve(data),
+    };
+  };
+  window.fake = {
+    asked: (query) => query in pending,
+    answer: (query, cards) =>
+      pending[query](cards && { results: cards.map(result) }),
+    release: (name) => slow[name](),
+  };
+`;
+
+type FakeCard = { id: string; name: string; wait?: boolean };
+type Fake = {
+  asked(query: string): boolean;
+  answer(query: string, cards: FakeCard[] | null): void;
+  release(name: string): void;
+};
+
+test.describe("busca, ao mudar a consulta", () => {
+  const input = (page: Page) => page.locator(".search-container input");
+  const cards = (page: Page) => page.locator(".search-container a");
+
+  test.beforeEach(async ({ page }) => {
+    await page.route(/\/pagefind\/pagefind\.js/, (route) =>
+      route.fulfill({ contentType: "text/javascript", body: fakePagefind }),
+    );
+    await page.goto("/pt/search/");
+    await page.waitForFunction(() => "fake" in window);
+  });
+
+  async function ask(page: Page, query: string) {
+    await input(page).fill(query);
+    await page.waitForFunction(
+      (query) => (window as unknown as { fake: Fake }).fake.asked(query),
+      query,
+    );
+  }
+
+  // A espera dá tempo de a página mudar, se for mudar.
+  const answer = (page: Page, query: string, result: FakeCard[] | null) =>
+    page.evaluate(
+      async ([query, result]) => {
+        (window as unknown as { fake: Fake }).fake.answer(query, result);
+        await new Promise((done) => setTimeout(done, 50));
+      },
+      [query, result] as const,
+    );
+
+  async function expectCard(page: Page, name: string) {
+    await expect(cards(page)).toHaveCount(1);
+    await expect(cards(page)).toHaveAttribute("href", `/pt/${name}/`);
+    await expect(cards(page).locator("b")).toHaveText(`Título ${name}`);
+    await expect(cards(page)).toContainText(`Trecho ${name}`);
+  }
+
+  for (const [case_, id] of [
+    ["de outra página", "b"],
+    ["da mesma página", "a"],
+  ]) {
+    test(`o cartão passa a ser o da consulta nova, ${case_}`, async ({
+      page,
+    }) => {
+      await ask(page, "um");
+      await answer(page, "um", [{ id: "a", name: "um" }]);
+      await expectCard(page, "um");
+      await ask(page, "dois");
+      await answer(page, "dois", [{ id, name: "dois" }]);
+      await expectCard(page, "dois");
+    });
+  }
+
+  for (const [case_, late] of [
+    ["substituída (null)", null],
+    ["atrasada", [{ id: "a", name: "um" }]],
+  ] as const) {
+    test(`uma resposta ${case_} não mexe nos resultados novos`, async ({
+      page,
+    }) => {
+      await ask(page, "um");
+      await ask(page, "dois");
+      await answer(page, "dois", [{ id: "b", name: "dois" }]);
+      await expectCard(page, "dois");
+      await answer(page, "um", late && [...late]);
+      await expectCard(page, "dois");
+    });
+  }
+
+  test("uma resposta que chega com o campo vazio é ignorada", async ({
+    page,
+  }) => {
+    await ask(page, "um");
+    await answer(page, "um", [{ id: "a", name: "um" }]);
+    await ask(page, "dois");
+    await input(page).fill("");
+    await expect(cards(page)).toHaveCount(0);
+    await answer(page, "dois", [{ id: "b", name: "dois" }]);
+    await expect(cards(page)).toHaveCount(0);
+  });
+
+  test("dados atrasados da consulta velha não voltam ao cartão", async ({
+    page,
+  }) => {
+    await ask(page, "um");
+    await answer(page, "um", [{ id: "a", name: "um", wait: true }]);
+    await ask(page, "dois");
+    await answer(page, "dois", [{ id: "a", name: "dois" }]);
+    await expectCard(page, "dois");
+    await page.evaluate(async () => {
+      (window as unknown as { fake: Fake }).fake.release("um");
+      await new Promise((done) => setTimeout(done, 50));
+    });
+    await expectCard(page, "dois");
+  });
+});

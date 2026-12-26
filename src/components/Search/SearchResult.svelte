@@ -1,17 +1,20 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-
   export let result: any;
 
   let data: any = {};
-  let title = '';
-  let excerpt = '';
 
-  onMount(async () => {
-    data = await result.data();
-    title = data.meta.title || data.url;
-    excerpt = data.excerpt;
-  });
+  // O cartão de uma página é reaproveitado na consulta seguinte, com outro
+  // trecho: os dados acompanham o resultado.
+  $: load(result);
+
+  async function load(current: any) {
+    const loaded = await current.data();
+    // Dados de uma consulta velha, que demoraram, ficam de fora.
+    if (current === result) data = loaded;
+  }
+
+  $: title = data.meta?.title || data.url;
+  $: excerpt = data.excerpt;
 </script>
 
 <!-- Mesmo visual do ArrowCard. Só aparece com os dados, para não piscar uma
