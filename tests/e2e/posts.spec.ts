@@ -500,6 +500,21 @@ for (const lang of ["en", "pt"] as const) {
       await expect(juros(page).getByRole("status")).toHaveText("");
     });
 
+    test("copiar uma seleção à mão não leva o rótulo do botão", async ({
+      page,
+    }) => {
+      await page
+        .context()
+        .grantPermissions(["clipboard-read", "clipboard-write"]);
+      await page.goto(post);
+      const block = juros(page);
+      await expect(block.locator("button.copy-code")).toBeVisible();
+      await block.evaluate((pre) => getSelection()!.selectAllChildren(pre));
+      await page.keyboard.press("ControlOrMeta+c");
+      const text = await page.evaluate(() => navigator.clipboard.readText());
+      expect(text.trimEnd()).toBe("const obj = { a: 1 };\nconst outro = 2;");
+    });
+
     test("um post sem JavaScript próprio também copia", async ({ page }) => {
       await page.goto(`/${lang}/blog/`);
       // Pela navegação do Astro, sem recarregar a página.

@@ -309,6 +309,8 @@ article .copy-code {
   border-left: 2px solid var(--strong);
   color: var(--strong);
   cursor: pointer;
+  /* O rótulo não vai junto numa seleção feita à mão. */
+  user-select: none;
 }
 
 article .copy-code:focus-visible {
