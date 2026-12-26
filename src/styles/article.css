@@ -392,6 +392,11 @@ article:not(#_) .expressive-code {
     padding-inline-end: 14px;
   }
 
+  /* Numa linha marcada, a linha depois dos números continua. */
+  & .ec-line .gutter + .code {
+    --ecLineBrdCol: var(--ec-gtrBrdCol);
+  }
+
   & .gutter .ln {
     padding-inline: 14px 10px;
   }

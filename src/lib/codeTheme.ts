@@ -62,6 +62,8 @@ export const codeThemes = [
 ];
 
 const mono = "'Commit Mono', ui-monospace, monospace";
+// Linha marcada, inserida ou apagada: o mesmo roxo, sem verde nem vermelho.
+const marked = "color-mix(in srgb, var(--accent) 24%, transparent)";
 
 // A caixa e a barra. Aqui as variáveis de CSS valem.
 export const codeStyles: StyleOverrides = {
@@ -82,6 +84,21 @@ export const codeStyles: StyleOverrides = {
   gutterForeground: "var(--soft)",
   gutterBorderWidth: "1px",
   gutterBorderColor: "color-mix(in srgb, var(--ink) 30%, transparent)",
+  gutterHighlightForeground: "var(--soft)",
+  textMarkers: {
+    markBackground: marked,
+    insBackground: marked,
+    delBackground: marked,
+    // Sem contorno nem barra na lateral.
+    markBorderColor: "transparent",
+    insBorderColor: "transparent",
+    delBorderColor: "transparent",
+    lineMarkerAccentWidth: "1px",
+    // Sobra um espaço entre o sinal e o código.
+    lineDiffIndicatorMarginLeft: "2px",
+    insDiffIndicatorColor: "var(--ink)",
+    delDiffIndicatorColor: "var(--ink)",
+  },
   frames: {
     frameBoxShadowCssValue: "5px 5px 0 var(--accent)",
   },

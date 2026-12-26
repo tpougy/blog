@@ -89,6 +89,22 @@ bun install
 quokka
 ```
 
+```ts {2}
+const um = 1;
+const marcada = 2;
+const tres = 3;
+```
+
+```ts del={1} ins={2}
+const antes = 1;
+const depois = 2;
+```
+
+```diff
+-const velho = 1;
++const novo = 2;
+```
+
 ## 🏛️ License
 
 MIT

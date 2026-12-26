@@ -868,6 +868,9 @@ function figures(page: Page) {
     untitled: all.nth(1),
     terminal: all.nth(2),
     output: all.nth(3),
+    marked: all.nth(4),
+    changed: all.nth(5),
+    diff: all.nth(6),
   };
 }
 
@@ -917,6 +920,50 @@ for (const lang of ["en", "pt"] as const) {
         await expect(output).toHaveCSS("border-top-style", "dashed");
       });
     }
+
+    for (const { theme, ink, soft } of themes) {
+      test(`linhas marcadas, inseridas e apagadas no tema ${theme}`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ colorScheme: theme });
+        await page.goto(project);
+        const { marked, changed, diff } = figures(page);
+        const purple = "color(srgb 0.607843 0.482353 1 / 0.24)";
+        const line = (figure: Locator, text: string) =>
+          figure.locator(".ec-line", { hasText: text });
+        const plain = line(marked, "um = 1");
+        await expect(plain).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+        // A linha entre os números e o código segue igual na linha marcada.
+        const rule = await style(plain.locator(".code"), "border-left-color");
+
+        for (const [figure, text, sign] of [
+          [marked, "marcada", '" "'],
+          [changed, "antes", '"-"'],
+          [changed, "depois", '"+"'],
+          [diff, "velho", '"-"'],
+          [diff, "novo", '"+"'],
+        ] as const) {
+          const marker = line(figure, text);
+          const code = marker.locator(".code");
+          await expect(marker).toHaveCSS("background-color", purple);
+          await expect(marker.locator(".ln")).toHaveCSS("color", soft);
+          await expect(code).toHaveCSS("border-left-width", "1px");
+          await expect(code).toHaveCSS("border-left-color", rule);
+          expect(await style(code, "content", "::before"), text).toBe(sign);
+          expect(await style(code, "color", "::before"), text).toBe(ink);
+        }
+      });
+    }
+
+    test("no celular a linha marcada não tem traço na borda", async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 800 });
+      await page.goto(project);
+      await expect(
+        figures(page).marked.locator(".ec-line.mark .code"),
+      ).toHaveCSS("border-left-width", "0px");
+    });
 
     test("a barra traz o título ou a linguagem, sem bolinhas", async ({
       page,
