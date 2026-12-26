@@ -27,6 +27,10 @@ export const ui = {
 
     "content.reading_time": "min. read",
 
+    "notfound.title": "Page not found",
+    "notfound.text": "There is nothing at this address.",
+    "notfound.home": "Go to the home page",
+
     "code.copy": "Copy code",
     "code.copied": "Copied",
     "code.button": "copy",
@@ -66,6 +70,10 @@ export const ui = {
     "search.no_results": "Nenhum resultado para “{query}”.",
 
     "content.reading_time": "min. de leitura",
+
+    "notfound.title": "Página não encontrada",
+    "notfound.text": "Não há nada neste endereço.",
+    "notfound.home": "Ir para o início",
 
     "code.copy": "Copiar código",
     "code.copied": "Copiado",

@@ -1,0 +1,38 @@
+---
+import Container from "@components/Container.astro";
+import { getLangFromUrl, useTranslations } from "@i18n/utils";
+import PageLayout from "@layouts/PageLayout.astro";
+
+const lang = getLangFromUrl(Astro.url);
+const t = useTranslations(lang);
+
+const links = [
+  { href: `/${lang}/`, label: t("notfound.home") },
+  { href: `/${lang}/search/`, label: t("search.title") },
+];
+---
+
+<PageLayout
+  title={t("notfound.title")}
+  description={t("notfound.text")}
+  notFound
+>
+  <Container>
+    <h1 class="mb-5">{t("notfound.title")}</h1>
+    <p>{t("notfound.text")}</p>
+    <ul class="mt-[34px] flex flex-wrap gap-[18px]">
+      {
+        links.map(({ href, label }) => (
+          <li>
+            <a
+              href={href}
+              class="box press block px-3.5 py-2 font-bold text-strong"
+            >
+              {label}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </Container>
+</PageLayout>

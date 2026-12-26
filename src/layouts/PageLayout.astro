@@ -8,9 +8,16 @@ type Props = {
   title: string;
   description: string;
   enableComments?: boolean;
+  // Página de erro: fora dos buscadores e sem par no outro idioma.
+  notFound?: boolean;
 };
 
-const { title, description, enableComments = false } = Astro.props;
+const {
+  title,
+  description,
+  enableComments = false,
+  notFound = false,
+} = Astro.props;
 
 import { getLangFromUrl } from "../i18n/utils.ts";
 
@@ -57,10 +64,11 @@ const absoluteOgImageUrl = ogImageUrl
     title={`${title} | ${SITE.NAME}`}
     description={description}
     ogImageUrl={absoluteOgImageUrl}
+    noindex={notFound}
   />
 
   <body>
-    <Header />
+    <Header notFound={notFound} />
     <main>
       <slot />
     </main>

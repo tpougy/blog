@@ -5,6 +5,11 @@ import { SITE } from "@consts";
 import { getLangFromUrl, useTranslations } from "../i18n/utils";
 import LanguagePicker from "./LanguagePicker.astro";
 
+type Props = {
+  notFound?: boolean;
+};
+
+const { notFound = false } = Astro.props;
 const lang = getLangFromUrl(Astro.url);
 const t = useTranslations(lang);
 
@@ -28,7 +33,7 @@ const item =
       </Link>
 
       <nav class="flex items-center gap-[clamp(11px,3.4vw,18px)]">
-        <LanguagePicker class={`uppercase ${item}`} />
+        <LanguagePicker class={`uppercase ${item}`} toHome={notFound} />
         <Link
           href={`/${lang}/search/`}
           underline={false}

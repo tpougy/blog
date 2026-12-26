@@ -5,6 +5,8 @@ import Link from "./Link.astro";
 
 type Props = {
   class?: string;
+  // Numa página sem par no outro idioma, leva à página inicial dele.
+  toHome?: boolean;
 };
 
 const url = Astro.url;
@@ -13,11 +15,12 @@ const currentLang = getLangFromUrl(url);
 const otherLang =
   Object.keys(languages).find((lang) => lang !== currentLang) || defaultLang;
 
-const { class: className } = Astro.props;
+const { class: className, toHome = false } = Astro.props;
+const href = toHome ? `/${otherLang}/` : UrlToPathLang(url, otherLang);
 ---
 
 <Link
-  href={`${UrlToPathLang(url, otherLang)}`}
+  href={href}
   underline={false}
   class={className}
 >

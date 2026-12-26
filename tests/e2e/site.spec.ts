@@ -140,3 +140,75 @@ test("todo item do RSS aponta para uma página que existe", async ({
     expect((await request.get(pathname)).status(), pathname).toBe(200);
   }
 });
+
+for (const { lang, file, home } of [
+  { lang: "pt", file: "/404.html", home: "Ir para o início" },
+  { lang: "en", file: "/en/404.html", home: "Go to the home page" },
+]) {
+  test.describe(`página 404 ${lang}`, () => {
+    test("tem título, frase e os links do próprio idioma", async ({ page }) => {
+      const response = await page.goto(file);
+      expect(response?.status()).toBe(200);
+      await expect(page.locator("html")).toHaveAttribute("lang", lang);
+      await expect(page.locator("main h1")).toHaveCount(1);
+      await expect(page.locator("main p")).toHaveCount(1);
+      const link = page.locator(`main a.box.press[href="/${lang}/"]`);
+      await expect(link).toHaveText(home);
+      await expect(
+        page.locator(`main a.box.press[href="/${lang}/search/"]`),
+      ).toBeVisible();
+    });
+
+    test("tem a cara do resto do site e cabe na tela", async ({ page }) => {
+      for (const width of [390, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto(file);
+        await expect(page.locator("main h1")).toHaveCSS(
+          "font-family",
+          /^"?Cooper\*/,
+        );
+        await expect(page.locator(`header a[aria-current]`)).toHaveCount(0);
+        const scroll = await page.evaluate(
+          () => document.documentElement.scrollWidth,
+        );
+        expect(scroll, `${width}px`).toBeLessThanOrEqual(width);
+      }
+    });
+
+    test("fica fora dos buscadores e da busca", async ({ page }) => {
+      await page.goto(file);
+      await expect(page.locator(`meta[name="robots"]`)).toHaveAttribute(
+        "content",
+        "noindex",
+      );
+      // Não há um endereço canônico para uma página que não existe.
+      await expect(page.locator(`link[rel="canonical"]`)).toHaveCount(0);
+      await expect(page.locator("[data-pagefind-body]")).toHaveCount(0);
+    });
+
+    test("o seletor de idioma leva a uma página que existe", async ({
+      page,
+    }) => {
+      await page.goto(file);
+      const other = lang === "pt" ? "en" : "pt";
+      const picker = page.locator("header nav a").first();
+      await expect(picker).toHaveText(other);
+      await expect(picker).toHaveAttribute("href", `/${other}/`);
+    });
+  });
+}
+
+test("um endereço inexistente responde com a página 404", async ({ page }) => {
+  const response = await page.goto("/pt/nao-existe/");
+  expect(response?.status()).toBe(404);
+  await expect(page.locator(`meta[name="robots"]`)).toHaveAttribute(
+    "content",
+    "noindex",
+  );
+});
+
+test("o sitemap não lista as páginas 404", async ({ request }) => {
+  const sitemap = await (await request.get("/sitemap-0.xml")).text();
+  expect(sitemap).toContain("/pt/");
+  expect(sitemap).not.toContain("404");
+});

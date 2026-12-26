@@ -13,6 +13,7 @@ import mdsvexPosts from "./src/mdsvex/integration.ts";
 import rehypeThemeImages from "./src/plugins/rehype-theme-images.ts";
 import { codeStyles, codeThemes } from "./src/lib/codeTheme.ts";
 import { codeBar } from "./src/plugins/ec-code-bar.ts";
+import localized404 from "./src/plugins/localized-404.ts";
 export default defineConfig({
   site: process.env.SITE_URL ?? "https://blog.tpou.gy",
   // O padrão do Astro 7 ("jsx") engole espaços entre elementos; `true` mantém
@@ -37,7 +38,9 @@ export default defineConfig({
     }),
     pluginLineNumbers(),
     mdx(),
-    sitemap(),
+    sitemap({ filter: (page) => !page.endsWith("/404/") }),
+    // Antes do pagefind, que lê o dist/ pronto.
+    localized404(),
     svelte({ extensions: [".svelte", ".svx"] }),
     mdsvexPosts(),
     icon({
