@@ -209,6 +209,17 @@ test.describe("com mouse", () => {
   });
 });
 
+test.describe("com mouse, nas utilitárias hover:", () => {
+  test.use({ colorScheme: "light" });
+
+  test("o botão de tema se preenche", async ({ page }) => {
+    await page.goto("/pt/");
+    const button = page.getByRole("button", { name: "Light theme" });
+    await button.hover();
+    await expect(button).toHaveCSS("background-color", accent);
+  });
+});
+
 test.describe("com mouse, no tema escuro", () => {
   test.use({ colorScheme: "dark" });
 
@@ -246,5 +257,14 @@ test.describe("ao toque", () => {
     // Sem a espera, a cor ainda não teria começado a mudar se ficasse presa.
     await page.waitForTimeout(500);
     await expect(press).toHaveCSS("background-color", white);
+  });
+
+  // Sem isso, o preenchimento do hover: ficaria no botão tocado.
+  test("um hover: não fica preso depois do toque", async ({ page }) => {
+    await page.goto("/pt/");
+    const button = page.getByRole("button", { name: "Light theme" });
+    await button.tap();
+    await page.waitForTimeout(500);
+    await expect(button).not.toHaveCSS("background-color", accent);
   });
 });

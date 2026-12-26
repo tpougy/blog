@@ -1,0 +1,327 @@
+/* Texto dos posts e dos projetos. Vem depois do global.css (Head.astro), para
+   ganhar do preflight e do Tailwind Typography. Os seletores são fracos de
+   propósito: as classes dos componentes dos posts continuam ganhando. */
+article {
+  @apply prose max-w-full prose-img:mx-auto prose-img:my-auto;
+  font-size: 16px;
+  line-height: 26px;
+  /* As cores do Typography passam a ser as do site, nos dois temas. */
+  --tw-prose-body: var(--ink);
+  --tw-prose-headings: var(--strong);
+  --tw-prose-lead: var(--ink);
+  --tw-prose-links: var(--strong);
+  --tw-prose-bold: var(--strong);
+  --tw-prose-counters: var(--link);
+  --tw-prose-bullets: var(--link);
+  --tw-prose-hr: var(--strong);
+  --tw-prose-quotes: var(--strong);
+  --tw-prose-captions: var(--soft);
+  --tw-prose-kbd: var(--strong);
+  --tw-prose-code: var(--strong);
+  --tw-prose-pre-code: var(--ink);
+  --tw-prose-pre-bg: var(--box);
+  --tw-prose-th-borders: var(--strong);
+  --tw-prose-td-borders: color-mix(in srgb, var(--ink) 30%, transparent);
+}
+
+article :is(p, ul, ol) {
+  margin-block: 26px;
+}
+
+article li {
+  margin-block: 0;
+}
+
+article li > :is(p, ul, ol) {
+  margin-block: 8px;
+}
+
+/* O tamanho e a letra do h1 são os do título da página (global.css). */
+article h1 {
+  margin: 52px 0 20px;
+}
+
+article :is(h2, h3, h4) {
+  margin: 26px 0 13px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 26px;
+}
+
+article h2 {
+  margin-top: 52px;
+  font-size: 20px;
+}
+
+article :is(h1, h2, h3, h4) + * {
+  margin-top: 0;
+}
+
+article > :first-child {
+  margin-top: 0;
+}
+
+article > :last-child {
+  margin-bottom: 0;
+}
+
+article a {
+  color: inherit;
+  font-weight: inherit;
+  text-decoration: underline 2px var(--accent);
+  text-underline-offset: 4px;
+}
+
+@media (hover: hover) {
+  article a:hover {
+    background: var(--accent);
+    color: #000;
+  }
+
+  article a:hover code {
+    background: transparent;
+    color: inherit;
+  }
+}
+
+article code::before,
+article code::after {
+  content: none;
+}
+
+article :not(pre) > code {
+  padding: 1px 5px;
+  background: color-mix(in srgb, var(--accent) 24%, var(--bg));
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+article blockquote {
+  position: relative;
+  margin: 26px 0;
+  padding-left: 26px;
+  border: 0;
+  color: var(--strong);
+  font-style: normal;
+  font-weight: 700;
+}
+
+article blockquote::before {
+  content: ">";
+  position: absolute;
+  left: 0;
+  color: var(--link);
+}
+
+article blockquote > :first-child {
+  margin-top: 0;
+}
+
+article blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+/* As aspas do Typography. */
+article blockquote p::before,
+article blockquote p::after {
+  content: none;
+}
+
+/* Em bloco, a própria tabela rola quando não cabe. */
+article table {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 26px 0 34px;
+  overflow-x: auto;
+  border: 2px solid var(--strong);
+  border-collapse: collapse;
+  background: var(--box);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+article :is(thead, tr) {
+  border: 0;
+}
+
+article :is(th, td) {
+  padding: 8px 12px;
+}
+
+article th {
+  border-bottom: 2px solid var(--strong);
+  background: var(--accent);
+  color: #000;
+}
+
+article th :is(strong, code) {
+  background: transparent;
+  color: inherit;
+}
+
+article td {
+  border-top: 1px solid var(--tw-prose-td-borders);
+}
+
+/* Blocos de código dos posts (mdsvex). Uma caixa com uma barra em cima: o
+   título do bloco ou, sem ele, o pre::before com a linguagem. */
+article pre.twinkleplop,
+article .twinkleplop-block:has(> .twinkleplop-title) {
+  border: 2px solid var(--strong);
+  box-shadow: 5px 5px 0 var(--accent);
+  background: var(--box);
+}
+
+article pre.twinkleplop,
+article .twinkleplop-block {
+  position: relative;
+  margin: 26px 0 34px;
+}
+
+article pre.twinkleplop {
+  overflow: visible;
+  padding: 0;
+  border-radius: 0;
+  color: var(--ink);
+  font: 14px/1.6 theme("fontFamily.mono");
+}
+
+article pre.twinkleplop::before,
+article .twinkleplop-title {
+  min-height: 40px;
+  /* À direita fica o botão de copiar. */
+  padding: 9px 106px 9px 14px;
+  border-bottom: 2px solid var(--strong);
+  color: var(--soft);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+article pre.twinkleplop::before {
+  content: attr(data-language);
+  display: block;
+}
+
+/* A divisória do botão é desenhada aqui, para acompanhar um título que quebra em
+   várias linhas. */
+article .twinkleplop-title {
+  margin: 0;
+  background: linear-gradient(var(--strong), var(--strong)) right 92px top / 2px
+    100% no-repeat;
+  overflow-wrap: anywhere;
+}
+
+article .twinkleplop-block pre.twinkleplop {
+  margin: 0;
+}
+
+/* Com título, a caixa é o <figure>, e o botão fica sobre a barra dele. */
+article .twinkleplop-title ~ pre.twinkleplop {
+  position: static;
+  border: 0;
+  box-shadow: none;
+}
+
+article .twinkleplop-title ~ pre.twinkleplop::before {
+  content: none;
+}
+
+article .twinkleplop-caption {
+  margin: 0;
+  padding-top: 12px;
+  color: var(--soft);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+article .twinkleplop-title ~ .twinkleplop-caption {
+  padding: 9px 14px;
+  border-top: 2px solid var(--strong);
+}
+
+/* É o <code> que rola, para o botão de copiar ficar parado. Em grid, as linhas
+   têm todas a largura da mais longa, e o destaque vai até o fim. */
+article pre.twinkleplop code {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr);
+  overflow-x: auto;
+  padding: 14px 0;
+  font: inherit;
+}
+
+article pre.twinkleplop code:focus-visible {
+  outline-offset: -3px;
+}
+
+article pre.twinkleplop .l {
+  padding: 0 14px;
+}
+
+article pre.twinkleplop .l.highlight {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+article pre.twinkleplop .ln {
+  display: inline-block;
+  box-sizing: content-box;
+  min-width: 2ch;
+  margin-right: 14px;
+  padding-right: 10px;
+  border-right: 1px solid var(--tw-prose-td-borders);
+  color: var(--soft);
+  text-align: right;
+  user-select: none;
+}
+
+article pre.twinkleplop:has(.l:nth-child(100)) .ln {
+  min-width: 3ch;
+}
+
+@media (max-width: 639.98px) {
+  article pre.twinkleplop .ln {
+    display: none;
+  }
+}
+
+/* As cores das palavras: quatro papéis. O resto fica na cor do texto. */
+article pre.twinkleplop .keyword {
+  color: var(--link);
+  font-weight: 700;
+}
+
+article
+  pre.twinkleplop
+  :is(.string, .string_escape, .template, .regex, .number, .boolean) {
+  color: var(--link);
+}
+
+article pre.twinkleplop :is(.comment, .doctype) {
+  color: var(--soft);
+}
+
+article .copy-code {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 92px;
+  height: 38px;
+  border-left: 2px solid var(--strong);
+  color: var(--strong);
+  cursor: pointer;
+}
+
+article .copy-code:focus-visible {
+  outline-offset: -3px;
+}
+
+article .twinkleplop-title ~ pre .copy-code {
+  border-left: 0;
+}
+
+@media (hover: hover) {
+  article .copy-code:hover {
+    background: var(--accent);
+    color: #000;
+  }
+}

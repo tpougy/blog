@@ -15,6 +15,7 @@ function copyButton(block: Element) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "copy-code";
+  button.textContent = t("code.button");
   button.ariaLabel = button.title = t("code.copy");
   // O leitor de tela anuncia o que entrar aqui.
   const status = document.createElement("span");
@@ -24,6 +25,7 @@ function copyButton(block: Element) {
   let timer: number | undefined;
   const feedback = (copied: boolean) => {
     button.toggleAttribute("data-copied", copied);
+    button.textContent = t(copied ? "code.button_copied" : "code.button");
     status.textContent = copied ? t("code.copied") : "";
   };
   button.addEventListener("click", async () => {
@@ -43,9 +45,12 @@ function copyButton(block: Element) {
 
 // Põe um botão de copiar em cada bloco de código que ainda não tem um. O botão
 // fica dentro do <pre>: quando o Svelte tira o bloco da página, ele vai junto.
+// O trecho que rola passa a receber foco pelo teclado, o que o Safari não faz
+// sozinho.
 export function addCopyButtons(root: ParentNode): void {
   for (const block of root.querySelectorAll("pre.twinkleplop")) {
     if (block.querySelector(":scope > .copy-code")) continue;
+    block.querySelector("code")?.setAttribute("tabindex", "0");
     block.append(...copyButton(block));
   }
 }

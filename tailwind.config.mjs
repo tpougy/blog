@@ -5,6 +5,8 @@ const mono = ['"Commit Mono"', ...defaultTheme.fontFamily.mono];
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: ["class"],
+  // hover: só onde há mouse, para o preenchimento não ficar preso no toque.
+  future: { hoverOnlyWhenSupported: true },
   content: [
     "./src/**/*.{astro,html,js,jsx,md,mdx,svelte,ts,tsx,vue}",
     "./content/**/*.{svx,svelte}",

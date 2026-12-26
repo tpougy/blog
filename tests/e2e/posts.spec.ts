@@ -95,6 +95,23 @@ const labels = {
   pt: { copy: "Copiar código", copied: "Copiado" },
 };
 
+const themes = [
+  {
+    theme: "light",
+    ink: "rgb(28, 26, 26)",
+    soft: "rgb(95, 88, 88)",
+    link: "rgb(90, 47, 214)",
+  },
+  {
+    theme: "dark",
+    ink: "rgb(212, 214, 214)",
+    soft: "rgb(152, 160, 160)",
+    link: "rgb(185, 163, 255)",
+  },
+] as const;
+const accent = "rgb(155, 123, 255)";
+const black = "rgb(0, 0, 0)";
+
 // Clica no botão do bloco e devolve o que foi para a área de transferência.
 async function copy(page: Page, block: Locator, lang: "en" | "pt") {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -102,6 +119,44 @@ async function copy(page: Page, block: Locator, lang: "en" | "pt") {
   await block.getByRole("button", { name: labels[lang].copy }).click();
   await expect(block.getByRole("status")).toHaveText(labels[lang].copied);
   return page.evaluate(() => navigator.clipboard.readText());
+}
+
+// Um bloco de código do post de texto, por um trecho dele.
+function blockOf(page: Page, text: string) {
+  return page.locator("article pre.twinkleplop", { hasText: text });
+}
+
+// Valores de estilo de um elemento ou de um pseudo-elemento dele.
+function style(locator: Locator, property: string, pseudo?: string) {
+  return locator.evaluate(
+    (el, [property, pseudo]) =>
+      getComputedStyle(el, pseudo).getPropertyValue(property!),
+    [property, pseudo] as const,
+  );
+}
+
+// Quantas partes do botão caem sobre o título ou sobre uma linha do código.
+function covered(block: Locator) {
+  return block.evaluate((pre) => {
+    const button = pre
+      .querySelector(":scope > .copy-code")!
+      .getBoundingClientRect();
+    const figure = pre.closest("figure");
+    const range = document.createRange();
+    const title = figure?.querySelector(".twinkleplop-title");
+    if (title) range.selectNodeContents(title);
+    const rects = [
+      ...(title ? range.getClientRects() : []),
+      ...[...pre.querySelectorAll(".l")].map((l) => l.getBoundingClientRect()),
+    ];
+    return rects.filter(
+      (r) =>
+        r.left < button.right &&
+        r.right > button.left &&
+        r.top < button.bottom &&
+        r.bottom > button.top,
+    ).length;
+  });
 }
 
 // O bloco com título juros.ts.
@@ -485,7 +540,7 @@ export const HOME: Metadata = {
         locator.evaluate((el) => getComputedStyle(el).backgroundColor);
       for (const [theme, color] of [
         ["light", "rgb(255, 255, 255)"],
-        ["dark", "rgb(40, 42, 54)"],
+        ["dark", "rgb(14, 22, 22)"],
       ] as const) {
         await page.emulateMedia({ colorScheme: theme });
         await page.goto(post);
@@ -499,6 +554,188 @@ export const HOME: Metadata = {
           await background(block.locator(".l:not(.highlight)")),
         );
       }
+    });
+
+    test("todo bloco tem uma barra com o título, a linguagem ou nada", async ({
+      page,
+    }) => {
+      await page.goto(post);
+      const top = async (locator: Locator) => (await locator.boundingBox())!.y;
+      for (const [text, label] of [
+        ["const longa", "\"ts\""],
+        ["bloco sem linguagem", "\"\""],
+      ]) {
+        const block = blockOf(page, text);
+        expect(await style(block, "content", "::before"), text).toBe(label);
+        const bar = (await top(block.locator("code"))) - (await top(block));
+        expect(bar, text).toBeGreaterThanOrEqual(40);
+      }
+      // Com título, a barra é ele, e não há uma segunda com a linguagem.
+      for (const text of ["const outro", "const nome"]) {
+        const block = blockOf(page, text);
+        expect(await style(block, "content", "::before"), text).toBe("none");
+        const figure = block.locator("..");
+        await expect(figure.locator("figcaption")).toBeVisible();
+        const bar = (await top(block)) - (await top(figure));
+        expect(bar, text).toBeGreaterThanOrEqual(40);
+      }
+    });
+
+    for (const width of [390, 1280]) {
+      test(`a ${width}px o botão de copiar aparece e não cobre nada`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto(post);
+        await page.evaluate(() => document.fonts.ready);
+        const [idle, done] =
+          lang === "pt" ? ["copiar", "copiado"] : ["copy", "copied"];
+        const blocks = page.locator("article pre.twinkleplop");
+        await expect(blocks).toHaveCount(4);
+        for (const block of await blocks.all()) {
+          const button = block.locator("button.copy-code");
+          await expect(button).toHaveText(idle);
+          await expect(button).toHaveCSS("opacity", "1");
+          expect(await covered(block)).toBe(0);
+        }
+        await page
+          .context()
+          .grantPermissions(["clipboard-read", "clipboard-write"]);
+        const button = blockOf(page, "const nome").locator("button.copy-code");
+        await page.clock.install();
+        await button.click();
+        await expect(button).toHaveText(done);
+        expect(await covered(blockOf(page, "const nome"))).toBe(0);
+        await page.clock.runFor(1900);
+        await expect(button).toHaveText(done);
+        await page.clock.runFor(200);
+        await expect(button).toHaveText(idle);
+      });
+    }
+
+    test("os números de linha somem no celular", async ({ page }) => {
+      await page.goto(post);
+      const number = juros(page).locator(".ln").first();
+      await expect(number).toBeVisible();
+      await page.setViewportSize({ width: 390, height: 800 });
+      await expect(number).toBeHidden();
+    });
+
+    test("o código que rola recebe foco pelo teclado", async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 800 });
+      await page.goto(post);
+      const code = blockOf(page, "const longa").locator("code");
+      expect(
+        await code.evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBeGreaterThan(0);
+      await expect(code).toHaveJSProperty("tabIndex", 0);
+      // O atributo é posto mesmo: não basta o foco automático do Chromium.
+      await expect(code).toHaveAttribute("tabindex", "0");
+    });
+
+    for (const { theme, ink, soft, link } of themes) {
+      test(`no tema ${theme} o código tem quatro papéis de cor`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ colorScheme: theme });
+        await page.goto(post);
+        const code = blockOf(page, "const nome").locator("code");
+        const keyword = code.locator(".keyword").first();
+        await expect(keyword).toHaveCSS("color", link);
+        await expect(keyword).toHaveCSS("font-weight", "700");
+        await expect(code.locator(".string").first()).toHaveCSS("color", link);
+        await expect(code.locator(".comment").first()).toHaveCSS("color", soft);
+        await expect(code.getByText("nome", { exact: true })).toHaveCSS(
+          "color",
+          ink,
+        );
+        await expect(code.locator(".punctuation").first()).toHaveCSS(
+          "color",
+          ink,
+        );
+      });
+    }
+
+    test("a tabela larga rola dentro dela mesma", async ({ page }) => {
+      await page.setViewportSize({ width: 360, height: 800 });
+      await page.goto(post);
+      await page.evaluate(() => document.fonts.ready);
+      const table = page.locator("article table", { hasText: "Coluna-um" });
+      const hidden = await table.evaluate((el) => {
+        el.scrollLeft = 10_000;
+        return el.scrollLeft;
+      });
+      expect(hidden).toBeGreaterThan(0);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(360);
+      await expect(table).toHaveCSS("border-top-width", "2px");
+      const head = table.locator("th").first();
+      await expect(head).toHaveCSS("background-color", accent);
+      await expect(head).toHaveCSS("color", black);
+    });
+
+    test("o texto tem 16px em linhas de 26px", async ({ page }) => {
+      await page.goto(post);
+      const paragraph = page.locator("article p").first();
+      await expect(paragraph).toHaveCSS("font-size", "16px");
+      await expect(paragraph).toHaveCSS("line-height", "26px");
+      const image = page.locator("article img[alt=Chart]");
+      await expect(image).toHaveCSS("border-top-width", "0px");
+      // Um # no texto tem a cara do título da página.
+      const title = page.locator("h1[data-pagefind-meta]");
+      const heading = page.locator("article h1");
+      for (const property of [
+        "font-family",
+        "font-size",
+        "font-weight",
+        "line-height",
+        "color",
+      ]) {
+        expect(await style(heading, property), property).toBe(
+          await style(title, property),
+        );
+      }
+      await expect(page.locator("article h2").first()).toHaveCSS(
+        "font-size",
+        "20px",
+      );
+      await expect(page.locator("article h3")).toHaveCSS("font-size", "16px");
+    });
+
+    test("citação, código na frase, lista e link têm o visual do site", async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: "light" });
+      await page.goto(post);
+      const link = "rgb(90, 47, 214)";
+      const quote = page.locator("article blockquote");
+      await expect(quote.locator("p")).toHaveCount(2);
+      await expect(quote).toHaveCSS("font-weight", "700");
+      await expect(quote).toHaveCSS("font-style", "normal");
+      await expect(quote).toHaveCSS("border-left-width", "0px");
+      expect(await style(quote, "content", "::before")).toBe("\">\"");
+      expect(await style(quote, "color", "::before")).toBe(link);
+      // Sem as aspas do Tailwind Typography nos parágrafos.
+      for (const paragraph of await quote.locator("p").all()) {
+        expect(await style(paragraph, "content", "::before")).toBe("none");
+        expect(await style(paragraph, "content", "::after")).toBe("none");
+      }
+
+      const code = page.locator("article p code");
+      expect(await style(code, "content", "::before")).toBe("none");
+      await expect(code).toHaveCSS("border-top-width", "0px");
+      await expect(code).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+
+      const item = page.locator("article li", { hasText: "primeiro" });
+      expect(await style(item, "color", "::marker")).toBe(link);
+
+      const anchor = page.getByRole("link", { name: "um link" });
+      await expect(anchor).toHaveCSS("text-decoration-color", accent);
+      await expect(anchor).toHaveCSS("text-decoration-thickness", "2px");
+      await anchor.hover();
+      await expect(anchor).toHaveCSS("background-color", accent);
+      await expect(anchor).toHaveCSS("color", black);
     });
 
     test("em 390 px a linha longa rola dentro do bloco", async ({ page }) => {

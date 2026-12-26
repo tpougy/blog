@@ -27,6 +27,8 @@ export const ui = {
 
     "code.copy": "Copy code",
     "code.copied": "Copied",
+    "code.button": "copy",
+    "code.button_copied": "copied",
 
     "comments.title": "Comments",
 
@@ -61,6 +63,8 @@ export const ui = {
 
     "code.copy": "Copiar código",
     "code.copied": "Copiado",
+    "code.button": "copiar",
+    "code.button_copied": "copiado",
 
     "comments.title": "Comentários",
 

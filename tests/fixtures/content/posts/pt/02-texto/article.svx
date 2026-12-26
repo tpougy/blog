@@ -46,6 +46,30 @@ const outro = 2;
 const longa = "uma linha que não cabe em 390 px: ela precisa rolar dentro do bloco, nunca a página inteira";
 ```
 
+```
+bloco sem linguagem
+```
+
+```ts title="src/pagamentos/conciliacao/relatorios-mensais/calculo-de-juros-compostos-fina.ts"
+// comentário do código
+export const nome = "texto";
+```
+
+# Título no texto
+
+## Subtítulo
+
+### Item menor
+
+Um parágrafo com `código no meio` e [um link](https://example.com).
+
+- primeiro
+- segundo
+
+| Coluna-um | Coluna-dois | Coluna-três | Coluna-quatro | Coluna-cinco | Coluna-seis |
+| --- | --- | --- | --- | --- | --- |
+| valor-um | valor-dois | valor-três | valor-quatro | valor-cinco | valor-seis |
+
 ![Chart](./assets/chart.png)
 
 ![Wide](./assets/wide.png)
@@ -55,6 +79,8 @@ const longa = "uma linha que não cabe em 390 px: ela precisa rolar dentro do bl
 [^1]: Footnote text.
 
 > Citação do post.
+>
+> Segundo parágrafo da citação.
 
 :::nota[Oi]
 Nota sem script.
