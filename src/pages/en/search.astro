@@ -1,5 +1,6 @@
 ---
 import Container from "@components/Container.astro";
+import SearchFallback from "@components/Search/SearchFallback.astro";
 import SearchField from "@components/Search/SearchField.svelte";
 import { getLangFromUrl, useTranslations } from "@i18n/utils";
 import PageLayout from "@layouts/PageLayout.astro";
@@ -11,6 +12,8 @@ const t = useTranslations(lang);
 <PageLayout title={t("search.title")} description={t("search.description")}>
   <Container>
     <h1 class="mb-5">{t("search.title")}</h1>
-    <SearchField client:only="svelte" lang={lang} />
+    <SearchField client:only="svelte" lang={lang}>
+      <SearchFallback slot="fallback" lang={lang} />
+    </SearchField>
   </Container>
 </PageLayout>

@@ -31,6 +31,7 @@ export const ui = {
     "search.loading": "Loading the search...",
     "search.error": "Could not load the search.",
     "search.retry": "Try again",
+    "search.noscript": "Search needs JavaScript.",
 
     "content.reading_time": "min. read",
 
@@ -82,6 +83,7 @@ export const ui = {
     "search.loading": "Carregando a busca...",
     "search.error": "Não foi possível carregar a busca.",
     "search.retry": "Tentar de novo",
+    "search.noscript": "A busca precisa de JavaScript.",
 
     "content.reading_time": "min. de leitura",
 

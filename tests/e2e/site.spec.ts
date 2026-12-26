@@ -118,7 +118,7 @@ for (const lang of ["en", "pt"] as const) {
         await page.goBack();
         await expect(input).toHaveValue("configuration");
         await expect(card).toBeVisible();
-        expect(new URL(page.url()).searchParams.get("q")).toBe("configuration");
+        expect(new URL(page.url()).hash).toBe("#q=configuration");
         expect(
           await page.evaluate(
             () => (window as unknown as { mesmo: boolean }).mesmo,

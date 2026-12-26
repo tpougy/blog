@@ -1,0 +1,26 @@
+---
+// No lugar da busca até o script dela rodar, com as medidas do SearchField: o
+// campo e a linha do aviso. Assim nada pula quando ele entra.
+import type { languages } from "@i18n/ui";
+import { useTranslations } from "@i18n/utils";
+
+type Props = { lang: keyof typeof languages };
+
+const t = useTranslations(Astro.props.lang);
+---
+
+<div class="space-y-5">
+  <p data-search-loading class="box w-full px-4 py-3 text-base text-soft">
+    {t("search.loading")}
+  </p>
+  <noscript>
+    <style is:inline>
+      [data-search-loading] {
+        display: none;
+      }
+    </style>
+    <p>{t("search.noscript")}</p>
+  </noscript>
+  <p class="min-h-[1lh]"></p>
+  <div></div>
+</div>
