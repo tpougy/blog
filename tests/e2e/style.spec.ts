@@ -666,3 +666,62 @@ test.describe("busca, ao mudar a consulta", () => {
     await expectCard(page, "dois");
   });
 });
+
+for (const lang of ["en", "pt"]) {
+  test(`${lang}: os ícones do cabeçalho e do manifesto existem no tamanho declarado`, async ({
+    page,
+    request,
+  }) => {
+    await page.goto(`/${lang}/`);
+    const linked = await page
+      .locator(`head link[rel~="icon"], head link[rel="apple-touch-icon"]`)
+      .evaluateAll((links) =>
+        links.map((link) => ({
+          src: link.getAttribute("href")!,
+          sizes: link.getAttribute("sizes"),
+        })),
+      );
+    const href = await page
+      .locator(`head link[rel="manifest"]`)
+      .getAttribute("href");
+    const manifest: { icons: { src: string; sizes: string }[] } = await (
+      await request.get(href!)
+    ).json();
+    expect(linked.length).toBeGreaterThan(0);
+    expect(manifest.icons.length).toBeGreaterThan(0);
+    for (const { src, sizes } of [...linked, ...manifest.icons]) {
+      const response = await request.get(src);
+      expect(response.status(), src).toBe(200);
+      expect(response.headers()["content-type"], src).toMatch(/^image\//);
+      if (src.endsWith(".png")) {
+        // A largura e a altura são os bytes 16 a 23 de um PNG.
+        const png = await response.body();
+        expect(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, src).toBe(
+          sizes,
+        );
+      }
+    }
+  });
+
+  // Entre ícones que servem igualmente, o navegador fica com o último; e o
+  // Chrome troca o SVG por um .ico que não diga o tamanho.
+  test(`${lang}: o navegador prefere o ícone SVG`, async ({ page }) => {
+    await page.goto(`/${lang}/`);
+    const icons = page.locator(`head link[rel~="icon"]`);
+    await expect(icons.last()).toHaveAttribute("type", "image/svg+xml");
+    await expect(icons.last()).toHaveAttribute("sizes", "any");
+    await expect(
+      page.locator(`head link[rel~="icon"][href$=".ico"]`),
+    ).toHaveAttribute("sizes", "32x32");
+  });
+}
+
+test("o manifesto usa a cor de fundo do site", async ({ request }) => {
+  const manifest = await (
+    await request.get("/favicon/site.webmanifest")
+  ).json();
+  expect(manifest).toMatchObject({
+    theme_color: "#f9f3f3",
+    background_color: "#f9f3f3",
+  });
+});
