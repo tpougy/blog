@@ -50,20 +50,30 @@ const fontsP = Promise.all([
   readFont("Commit Mono", "commit-mono", 700),
 ]);
 
+const COLOURS = ["bg", "box", "ink", "strong", "soft", "accent"];
+
 // A imagem é sempre a do tema claro. Aqui não há variáveis de CSS: as cores são
 // lidas do :root de styles/tokens.css.
-const coloursP = readFile(fromRoot("src/styles/tokens.css"), "utf8").then(
-  (css) => {
-    const light = css.slice(css.indexOf("\n:root {")).split("}")[0];
-    const colours = Object.fromEntries(
-      [...light.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6});/g)].map((m) => [
-        m[1],
-        m[2],
-      ]),
+export function parseColours(css: string) {
+  const light = css.slice(css.indexOf("\n:root {")).split("}")[0];
+  const colours = Object.fromEntries(
+    [...light.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6});/g)].map((m) => [
+      m[1],
+      m[2],
+    ]),
+  );
+  const missing = COLOURS.filter((name) => !colours[name]);
+  if (missing.length) {
+    throw new Error(
+      `Cor não encontrada no :root de src/styles/tokens.css (no formato #rrggbb, em minúsculas): ${missing.map((name) => `--${name}`).join(", ")}`,
     );
-    // O quadriculado é o da página: --ink a 7%.
-    return { ...colours, grid: `${colours.ink}12` };
-  },
+  }
+  // O quadriculado é o da página: --ink a 7%.
+  return { ...colours, grid: `${colours.ink}12` };
+}
+
+const coloursP = readFile(fromRoot("src/styles/tokens.css"), "utf8").then(
+  parseColours,
 );
 
 // Altura que sobra para o título dentro da caixa.

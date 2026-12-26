@@ -16,6 +16,10 @@
   } = $props();
 
   let alone = $derived(!date && !author);
+  // O nome do site tem mais tinta embaixo (p, g, y) que em cima, e a linha da
+  // Cooper* reserva mais espaço no alto: sozinho, ele sobe para as letras
+  // ficarem no meio da caixa.
+  let lift = $derived(alone ? Math.round(size * 0.375) : 0);
 </script>
 
 <div
@@ -49,6 +53,7 @@
     <div
       style="
         display: block;
+        margin-bottom: {lift}px;
         padding-right: {alone ? 0 : 48}px;
         line-clamp: {lines};
         word-break: break-word;
