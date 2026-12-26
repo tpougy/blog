@@ -1,0 +1,8 @@
+---
+title: "Só em português"
+description: "PT Post without a counterpart."
+date: "Jan 01 2000"
+lang: "pt"
+---
+
+PT Post que só existe em português.

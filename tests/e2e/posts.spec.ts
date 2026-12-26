@@ -1199,6 +1199,34 @@ for (const lang of ["en", "pt"] as const) {
   test.describe(`${lang}: rascunhos`, () => {
     test.skip(minimal, "o bastante uma vez, com o conteúdo completo");
 
+    test("o seletor de idioma não leva a uma página que não há", async ({
+      page,
+    }) => {
+      const other = lang === "en" ? "pt" : "en";
+      // Publicado num idioma, rascunho no outro.
+      const half = `/pt/blog/08-meio-rascunho/`;
+      const picker = page.locator("header nav a").first();
+      if (lang === "pt") {
+        await page.goto(half);
+        await expect(picker).toHaveAttribute(
+          "href",
+          production ? "/en/" : "/en/blog/08-meio-rascunho/",
+        );
+      }
+      // Sem par: um post só em português e um projeto só em inglês.
+      const alone =
+        lang === "pt" ? "/pt/blog/07-so-pt/" : "/en/projects/project-3/";
+      await page.goto(alone);
+      await expect(picker).toHaveText(other);
+      await expect(picker).toHaveAttribute("href", `/${other}/`);
+      await picker.click();
+      await expect(page).toHaveURL(`/${other}/`);
+      await expect(page.locator("html")).toHaveAttribute("lang", other);
+      // Com par, continua na mesma página.
+      await page.goto(`/${lang}/blog/02-texto/`);
+      await expect(picker).toHaveAttribute("href", `/${other}/blog/02-texto/`);
+    });
+
     test("ficam fora das listas e do RSS", async ({ request }) => {
       for (const { url, list } of drafts) {
         for (const path of [list, `/${lang}/`, "/rss.xml"]) {

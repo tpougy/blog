@@ -1,11 +1,13 @@
 ---
-import { getLangFromUrl, UrlToPathLang } from "@i18n/utils";
+import { getLangFromUrl, getPureSlug, UrlToPathLang } from "@i18n/utils";
+import { hasPage } from "@lib/drafts";
+import { getCollection } from "astro:content";
 import { defaultLang, languages } from "../i18n/ui";
 import Link from "./Link.astro";
 
 type Props = {
   class?: string;
-  // Numa página sem par no outro idioma, leva à página inicial dele.
+  // Página sem par no outro idioma (o 404): leva à página inicial dele.
   toHome?: boolean;
 };
 
@@ -16,13 +18,25 @@ const otherLang =
   Object.keys(languages).find((lang) => lang !== currentLang) || defaultLang;
 
 const { class: className, toHome = false } = Astro.props;
-const href = toHome ? `/${otherLang}/` : UrlToPathLang(url, otherLang);
+
+// Um post ou projeto pode não ter página no outro idioma: não existir ou ser um
+// rascunho escondido.
+const [, , section, slug] = url.pathname.split("/");
+const collection =
+  section === "blog" ? "posts" : section === "projects" ? "projects" : null;
+let alone = toHome;
+if (collection && slug) {
+  // Os ids são "en/slug/article" nos posts e "en/nome" nos projetos.
+  const pair = decodeURIComponent(slug);
+  const entries = await getCollection(collection, hasPage);
+  alone = !entries.some(
+    ({ id }) => id.startsWith(`${otherLang}/`) && getPureSlug(id) === pair,
+  );
+}
+
+const href = alone ? `/${otherLang}/` : UrlToPathLang(url, otherLang);
 ---
 
-<Link
-  href={href}
-  underline={false}
-  class={className}
->
+<Link href={href} underline={false} class={className}>
   {otherLang}
 </Link>

@@ -1,0 +1,9 @@
+---
+title: "Half ready"
+description: "EN Draft whose counterpart is published."
+date: "Jan 01 2000"
+lang: "en"
+draft: true
+---
+
+EN Still a draft.

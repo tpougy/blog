@@ -1,0 +1,8 @@
+---
+title: "Metade pronta"
+description: "PT Published, the other side is a draft."
+date: "Jan 01 2000"
+lang: "pt"
+---
+
+PT Publicado em português.

@@ -9,7 +9,7 @@ import { resolveFromContent, sveltePackages } from "./contentPackages.ts";
 import hideDrafts from "./hideDrafts.ts";
 
 // Posts em .svx: o frontmatter vai para a coleção e o corpo é compilado pelo
-// mdsvex como um componente Svelte (ver PostBody.astro).
+// mdsvex como um componente Svelte (ver lib/renderPost.ts).
 export default function mdsvexPosts(): AstroIntegration {
   return {
     name: "mdsvex-posts",
@@ -66,7 +66,7 @@ export default function mdsvexPosts(): AstroIntegration {
           },
         });
       },
-      // Em dev, os import.meta.glob dos posts (PostBody.astro e activate.ts) não
+      // Em dev, os import.meta.glob dos posts (lib/renderPost.ts e activate.ts) não
       // enxergam um post criado com o servidor aberto.
       "astro:server:setup": ({ server }) => {
         const refresh = (file: string) => {
