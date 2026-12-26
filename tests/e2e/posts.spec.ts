@@ -937,11 +937,11 @@ for (const lang of ["en", "pt"] as const) {
         const rule = await style(plain.locator(".code"), "border-left-color");
 
         for (const [figure, text, sign] of [
-          [marked, "marcada", '" "'],
-          [changed, "antes", '"-"'],
-          [changed, "depois", '"+"'],
-          [diff, "velho", '"-"'],
-          [diff, "novo", '"+"'],
+          [marked, "marcada", "\" \""],
+          [changed, "antes", "\"-\""],
+          [changed, "depois", "\"+\""],
+          [diff, "velho", "\"-\""],
+          [diff, "novo", "\"+\""],
         ] as const) {
           const marker = line(figure, text);
           const code = marker.locator(".code");
