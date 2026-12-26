@@ -1448,7 +1448,7 @@ for (const lang of ["en", "pt"]) {
       const response = await request.get(src);
       expect(response.status(), src).toBe(200);
       expect(response.headers()["content-type"], src).toMatch(/^image\//);
-      if (src.endsWith(".png")) {
+      if (/\.png(\?|$)/.test(src)) {
         // A largura e a altura são os bytes 16 a 23 de um PNG.
         const png = await response.body();
         expect(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, src).toBe(
@@ -1466,7 +1466,7 @@ for (const lang of ["en", "pt"]) {
     await expect(icons.last()).toHaveAttribute("type", "image/svg+xml");
     await expect(icons.last()).toHaveAttribute("sizes", "any");
     await expect(
-      page.locator(`head link[rel~="icon"][href$=".ico"]`),
+      page.locator(`head link[rel~="icon"][href*=".ico"]`),
     ).toHaveAttribute("sizes", "32x32");
   });
 }
@@ -1730,3 +1730,22 @@ for (const [lang, comment_, reply, replyField, send, nickname, sent] of [
     expect(posted).toBe(1);
   });
 }
+
+// Os navegadores guardam o ícone à parte e demoram a trocar: a versão no
+// endereço muda junto com o desenho.
+test("os ícones têm versão no endereço, e há um na raiz", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/pt/");
+  const hrefs = await page
+    .locator("link[rel=\"icon\"], link[rel=\"apple-touch-icon\"]")
+    .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+  expect(hrefs).toHaveLength(4);
+  for (const href of hrefs) expect(href).toMatch(/\?v=\d+$/);
+
+  const root = await request.get("/favicon.ico");
+  expect(root.status()).toBe(200);
+  const linked = await request.get("/favicon/favicon.ico");
+  expect(await root.body()).toEqual(await linked.body());
+});
