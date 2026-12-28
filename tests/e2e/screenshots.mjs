@@ -18,8 +18,8 @@ const port = 4322;
 const origin = `http://localhost:${port}`;
 const paths = [
   "",
-  "blog/",
-  "blog/01-getting-started/",
+  "posts/",
+  "posts/01-getting-started/",
   "projects/",
   "projects/project-1/",
 ];
@@ -76,7 +76,7 @@ try {
           await page.goto(`${origin}/${lang}/${path}`, {
             waitUntil: "networkidle",
           });
-          if (path === "blog/01-getting-started/") {
+          if (path === "posts/01-getting-started/") {
             await page.locator('footer a[href="https://cusdis.com"]').waitFor();
           }
           await page.addStyleTag({

@@ -33,12 +33,12 @@ const generateOgImageUrl = (pathname: string): string | null => {
     ? cleanPath.substring(0, cleanPath.length - 1)
     : cleanPath;
 
-  // Verifica se é uma página de blog válida (ex: /en/blog/post-slug ou /pt/blog/post-slug)
-  const blogMatch = cleanPath.match(/^(en|pt)\/blog\/(.+)$/);
+  // Verifica se é a página de um post (ex: /en/posts/post-slug ou /pt/posts/post-slug)
+  const postMatch = cleanPath.match(/^(en|pt)\/posts\/(.+)$/);
 
-  if (blogMatch) {
-    const postLang = blogMatch[1];
-    const postSlug = blogMatch[2];
+  if (postMatch) {
+    const postLang = postMatch[1];
+    const postSlug = postMatch[2];
     // Constrói a URL relativa da imagem OG correspondente
     // A rota da API já lida com o prefixo de idioma
     return `/${postLang}/open-graph/${postSlug}.png`;

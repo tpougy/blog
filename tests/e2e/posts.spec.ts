@@ -167,7 +167,7 @@ function juros(page: Page) {
 }
 
 for (const lang of ["en", "pt"] as const) {
-  const live = `/${lang}/blog/03-vivo/`;
+  const live = `/${lang}/posts/03-vivo/`;
   const expensive =
     lang === "pt" ? "Isso está muito caro." : "This is very expensive.";
 
@@ -234,7 +234,7 @@ for (const lang of ["en", "pt"] as const) {
 
     test("continuam reagindo com as transições de página", async ({ page }) => {
       const problems = consoleProblems(page);
-      await page.goto(`/${lang}/blog/`);
+      await page.goto(`/${lang}/posts/`);
       // Uma recarga completa apagaria a marca.
       await page.evaluate(() => Object.assign(window, { mesmaPagina: true }));
       await page.click(`a[href="${live}"]`);
@@ -244,7 +244,7 @@ for (const lang of ["en", "pt"] as const) {
       await oneButtonPerBlock(page);
       const left = await page.locator("article").elementHandle();
       await page.goBack();
-      await page.waitForURL(`/${lang}/blog/`);
+      await page.waitForURL(`/${lang}/posts/`);
       await expect(page.locator(`a[href="${live}"]`)).toBeVisible();
       // Quem saiu da página não é mais observado.
       const added = await left!.evaluate(async (article) => {
@@ -284,9 +284,9 @@ for (const lang of ["en", "pt"] as const) {
       page,
     }) => {
       const problems = consoleProblems(page);
-      await page.goto(`/${lang}/blog/01-getting-started/`);
+      await page.goto(`/${lang}/posts/01-getting-started/`);
       await secondScript(page);
-      await page.click(`header a[href="/${lang}/blog/"]`);
+      await page.click(`header a[href="/${lang}/posts/"]`);
       await page.click(`a[href="${live}"]`);
       await page.waitForURL(live);
       await hydrated(page);
@@ -331,7 +331,7 @@ for (const lang of ["en", "pt"] as const) {
       });
       const link = page.locator(`a[href="${live}"]`);
 
-      await page.goto(`/${lang}/blog/`);
+      await page.goto(`/${lang}/posts/`);
       const requested = page.waitForRequest(chunk);
       await link.click();
       await page.waitForURL(live);
@@ -366,7 +366,7 @@ for (const lang of ["en", "pt"] as const) {
       expect(await liveScripts()).toMatch(code);
 
       const textScripts = scripts(page);
-      await page.goto(`/${lang}/blog/01-getting-started/`);
+      await page.goto(`/${lang}/posts/01-getting-started/`);
       const loaded = await textScripts();
       expect(loaded.length).toBeGreaterThan(0);
       expect(loaded).not.toMatch(code);
@@ -415,7 +415,7 @@ for (const lang of ["en", "pt"] as const) {
         expect(await copy(page, block, lang)).toBe("const ok = true;");
         await expect(page.locator("[data-hydrated]")).toHaveCount(0);
       };
-      await page.goto(`/${lang}/blog/05-quebra/`);
+      await page.goto(`/${lang}/posts/05-quebra/`);
       await expect.poll(errors).toEqual([failure]);
       await readable();
       // Um segundo script também falha, sem deixar botões mortos.
@@ -431,7 +431,7 @@ for (const lang of ["en", "pt"] as const) {
 }
 
 for (const lang of ["en", "pt"] as const) {
-  const post = `/${lang}/blog/02-texto/`;
+  const post = `/${lang}/posts/02-texto/`;
 
   test.describe(`${lang}: post .svx de texto`, () => {
     test("a sintaxe do mdsvex vira HTML", async ({ page }) => {
@@ -458,7 +458,7 @@ for (const lang of ["en", "pt"] as const) {
 
     // É o que o new-post cria, ainda como rascunho.
     test("um post sem corpo abre", async ({ page }) => {
-      const response = await page.goto(`/${lang}/blog/04-vazio/`);
+      const response = await page.goto(`/${lang}/posts/04-vazio/`);
       expect(response?.status()).toBe(200);
       await expect(page.locator("main h1")).toHaveText("Vazio");
       await expect(page.locator("article")).toHaveText("");
@@ -479,7 +479,7 @@ for (const lang of ["en", "pt"] as const) {
     });
 
     test("um post só de texto não é hidratado", async ({ page }) => {
-      await page.goto(`/${lang}/blog/01-getting-started/`);
+      await page.goto(`/${lang}/posts/01-getting-started/`);
       await expect(page.locator("article")).toContainText(
         "configuration of Nano",
       );
@@ -514,10 +514,10 @@ for (const lang of ["en", "pt"] as const) {
     });
 
     test("um post sem JavaScript próprio também copia", async ({ page }) => {
-      await page.goto(`/${lang}/blog/`);
+      await page.goto(`/${lang}/posts/`);
       // Pela navegação do Astro, sem recarregar a página.
-      await page.click(`a[href="/${lang}/blog/01-getting-started/"]`);
-      await page.waitForURL(`/${lang}/blog/01-getting-started/`);
+      await page.click(`a[href="/${lang}/posts/01-getting-started/"]`);
+      await page.waitForURL(`/${lang}/posts/01-getting-started/`);
       await oneButtonPerBlock(page);
       // Um bloco sem título, com uma linha em branco no meio.
       const block = page.locator("article pre", { hasText: "const HOME" });
@@ -1053,7 +1053,7 @@ for (const lang of ["en", "pt"] as const) {
 }
 
 for (const lang of ["en", "pt"] as const) {
-  for (const path of ["blog/02-texto/", "projects/project-1/"]) {
+  for (const path of ["posts/02-texto/", "projects/project-1/"]) {
     test(`/${lang}/${path}: endereço e código compridos quebram na coluna`, async ({
       page,
     }) => {
@@ -1119,7 +1119,7 @@ for (const lang of ["en", "pt"] as const) {
     test("o post começa pelo próprio texto, sem o que é da página", async ({
       request,
     }) => {
-      const url = `/${lang}/blog/02-texto/`;
+      const url = `/${lang}/posts/02-texto/`;
       const post = (await indexed(request, lang)).find((r) => r.url === url)!;
       // O título continua pesquisável, à parte.
       expect(post.title).toBe("Texto");
@@ -1131,7 +1131,7 @@ for (const lang of ["en", "pt"] as const) {
       const urls = (await indexed(request, lang)).map((r) => r.url);
       expect(urls.length).toBeGreaterThan(0);
       for (const url of urls) {
-        expect(url).toMatch(new RegExp(`^/${lang}/(blog|projects)/[^/]+/$`));
+        expect(url).toMatch(new RegExp(`^/${lang}/(posts|projects)/[^/]+/$`));
       }
     });
   });
@@ -1165,8 +1165,8 @@ async function searchCount(page: Page, lang: string, text: string) {
 for (const lang of ["en", "pt"] as const) {
   const drafts = [
     {
-      url: `/${lang}/blog/06-rascunho/`,
-      list: `/${lang}/blog/`,
+      url: `/${lang}/posts/06-rascunho/`,
+      list: `/${lang}/posts/`,
       marker: `rascunhopost${lang}`,
     },
     {
@@ -1185,18 +1185,18 @@ for (const lang of ["en", "pt"] as const) {
     }) => {
       const other = lang === "en" ? "pt" : "en";
       // Publicado num idioma, rascunho no outro.
-      const half = `/pt/blog/08-meio-rascunho/`;
+      const half = `/pt/posts/08-meio-rascunho/`;
       const picker = page.locator("header nav a").first();
       if (lang === "pt") {
         await page.goto(half);
         await expect(picker).toHaveAttribute(
           "href",
-          production ? "/en/" : "/en/blog/08-meio-rascunho/",
+          production ? "/en/" : "/en/posts/08-meio-rascunho/",
         );
       }
       // Sem par: um post só em português e um projeto só em inglês.
       const alone =
-        lang === "pt" ? "/pt/blog/07-so-pt/" : "/en/projects/project-3/";
+        lang === "pt" ? "/pt/posts/07-so-pt/" : "/en/projects/project-3/";
       await page.goto(alone);
       await expect(picker).toHaveText(other);
       await expect(picker).toHaveAttribute("href", `/${other}/`);
@@ -1204,8 +1204,8 @@ for (const lang of ["en", "pt"] as const) {
       await expect(page).toHaveURL(`/${other}/`);
       await expect(page.locator("html")).toHaveAttribute("lang", other);
       // Com par, continua na mesma página.
-      await page.goto(`/${lang}/blog/02-texto/`);
-      await expect(picker).toHaveAttribute("href", `/${other}/blog/02-texto/`);
+      await page.goto(`/${lang}/posts/02-texto/`);
+      await expect(picker).toHaveAttribute("href", `/${other}/posts/02-texto/`);
     });
 
     test("ficam fora das listas e do RSS", async ({ request }) => {
@@ -1252,7 +1252,34 @@ for (const lang of ["en", "pt"] as const) {
       }
       expect((await request.get(image)).status()).toBe(404);
       // O que está publicado continua lá.
-      expect((await request.get(`/${lang}/blog/02-texto/`)).status()).toBe(200);
+      expect((await request.get(`/${lang}/posts/02-texto/`)).status()).toBe(
+        200,
+      );
     });
   });
 }
+
+test("a página inicial esconde a seção vazia", async ({ page }) => {
+  test.skip(!minimal, "o conteúdo mínimo não tem projetos em inglês");
+  for (const lang of ["en", "pt"]) {
+    await page.goto(`/${lang}/`);
+    await expect(page.locator(`main a[href="/${lang}/posts"]`)).toHaveCount(1);
+    await expect(page.locator(`main a[href="/${lang}/projects"]`)).toHaveCount(
+      lang === "pt" ? 1 : 0,
+    );
+  }
+});
+
+test("seção vazia: a lista avisa que não há nada", async ({ page }) => {
+  test.skip(!minimal, "o conteúdo mínimo não tem projetos em inglês");
+  const empty = page
+    .locator("main")
+    .getByText(/Nada por aqui ainda|Nothing here yet/);
+  await page.goto("/en/projects/");
+  await expect(page.locator("h1")).toBeVisible();
+  await expect(empty).toHaveText("Nothing here yet");
+  for (const path of ["/pt/projects/", "/pt/posts/", "/en/posts/"]) {
+    await page.goto(path);
+    await expect(empty).toHaveCount(0);
+  }
+});

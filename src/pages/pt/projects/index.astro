@@ -1,14 +1,15 @@
 ---
-import { isListed } from "@lib/drafts";
 import ArrowCard from "@components/ArrowCard.astro";
 import Container from "@components/Container.astro";
 import { PROJECTS } from "@consts";
-import { getLangFromSlug, getLangFromUrl } from "@i18n/utils";
+import { getLangFromSlug, getLangFromUrl, useTranslations } from "@i18n/utils";
 import PageLayout from "@layouts/PageLayout.astro";
+import { isListed } from "@lib/drafts";
 import { getCollection } from "astro:content";
 
 const url = Astro.url;
 const lang = getLangFromUrl(url); // Detecta o idioma da URL
+const t = useTranslations(lang);
 
 // usar o getLangFromSlug e filtar os projetos que tem lang no slug igual ao const lang definido acima
 const projects = (await getCollection("projects", isListed))
@@ -20,6 +21,7 @@ const projects = (await getCollection("projects", isListed))
   <Container>
     <div class="space-y-5">
       <h1>Projetos</h1>
+      {projects.length === 0 && <p>{t("list.empty")}</p>}
       <ul class="flex flex-col gap-[18px]">
         {
           projects.map((project) => (

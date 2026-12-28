@@ -68,13 +68,13 @@ test.afterEach(async ({ request }) => {
   originals.clear();
   rmSync(file(NEW), { recursive: true, force: true });
   await expect
-    .poll(() => html(request, "/pt/blog/02-texto/"))
+    .poll(() => html(request, "/pt/posts/02-texto/"))
     .toContain("PT Text with");
   await expect
-    .poll(() => html(request, "/pt/blog/03-vivo/"))
+    .poll(() => html(request, "/pt/posts/03-vivo/"))
     .toMatch(/(?=[^]*>mais<)(?=[^]*menos )/);
   await expect
-    .poll(() => html(request, "/pt/blog/04-novo/"))
+    .poll(() => html(request, "/pt/posts/04-novo/"))
     .toBe("status 404");
 });
 
@@ -94,7 +94,7 @@ async function hydrated(page: Page) {
 
 for (const [how, save] of Object.entries(saves)) {
   test(`editar o texto atualiza a página aberta: ${how}`, async ({ page }) => {
-    await open(page, "/pt/blog/02-texto/");
+    await open(page, "/pt/posts/02-texto/");
     const article = page.locator("article");
     await expect(article).toContainText("PT Text with");
     // Duas vezes: depois da primeira o arquivo ainda tem de ser observado.
@@ -106,12 +106,12 @@ for (const [how, save] of Object.entries(saves)) {
 }
 
 test("um post criado aparece e um apagado some", async ({ page, request }) => {
-  const url = "/pt/blog/04-novo/";
+  const url = "/pt/posts/04-novo/";
   const link = `href="${url}"`;
   expect(await html(request, url)).toBe("status 404");
-  expect(await html(request, "/pt/blog/")).not.toContain(link);
+  expect(await html(request, "/pt/posts/")).not.toContain(link);
   // Com o servidor já tendo servido um post interativo, como no uso.
-  await open(page, "/pt/blog/03-vivo/");
+  await open(page, "/pt/posts/03-vivo/");
   await hydrated(page);
 
   mkdirSync(file(NEW));
@@ -132,7 +132,7 @@ lang: "pt"
 `,
   );
   await expect.poll(() => html(request, url), rebuilt).toContain("novo 0");
-  await expect.poll(() => html(request, "/pt/blog/"), rebuilt).toContain(link);
+  await expect.poll(() => html(request, "/pt/posts/"), rebuilt).toContain(link);
   // O código do post novo também chega ao navegador.
   await page.goto(url);
   await hydrated(page);
@@ -140,12 +140,12 @@ lang: "pt"
   await expect(page.locator(".novo")).toHaveText("novo 1");
 
   // Apagado com o autor já fora da página dele.
-  await page.goto("/pt/blog/");
+  await page.goto("/pt/posts/");
   rmSync(file(NEW), { recursive: true });
   await expect.poll(() => html(request, url)).toBe("status 404");
-  await expect.poll(() => html(request, "/pt/blog/")).not.toContain(link);
+  await expect.poll(() => html(request, "/pt/posts/")).not.toContain(link);
   // Os outros posts seguem abrindo, inclusive no navegador.
-  await page.goto("/pt/blog/03-vivo/");
+  await page.goto("/pt/posts/03-vivo/");
   await hydrated(page);
 });
 
@@ -154,7 +154,7 @@ for (const [path, selector, from, to] of [
   [BAR, ".mais", ">mais<", ">somar<"],
 ]) {
   test(`editar ${path} muda o post aberto`, async ({ page }) => {
-    await open(page, "/pt/blog/03-vivo/");
+    await open(page, "/pt/posts/03-vivo/");
     await hydrated(page);
     const button = page.locator(selector);
     edit(path, from, to);
@@ -177,7 +177,7 @@ test("um erro de sintaxe aparece no terminal, não derruba os outros posts e, co
   pageErrors,
   request,
 }) => {
-  await open(page, "/pt/blog/02-texto/");
+  await open(page, "/pt/posts/02-texto/");
   const before = readFileSync(log, "utf8").length;
   edit(TEXT, "PT Text with", "PT { Text with");
   await expect
@@ -186,17 +186,17 @@ test("um erro de sintaxe aparece no terminal, não derruba os outros posts e, co
   await expect(page.locator("vite-error-overlay")).toBeAttached();
   // Os outros posts abrem, no mesmo idioma e no outro, também os interativos.
   for (const url of [
-    "/pt/blog/01-getting-started/",
-    "/pt/blog/03-vivo/",
-    "/en/blog/02-texto/",
-    "/en/blog/03-vivo/",
+    "/pt/posts/01-getting-started/",
+    "/pt/posts/03-vivo/",
+    "/en/posts/02-texto/",
+    "/en/posts/03-vivo/",
   ]) {
     await expect.poll(() => html(request, url), url).toContain("<article");
   }
   // Em outra aba, com o JavaScript funcionando. O Vite manda o aviso do erro a
   // todas as abas, e ele pode cobrir a página: o clique é disparado direto.
   const other = await page.context().newPage();
-  await other.goto("/pt/blog/03-vivo/");
+  await other.goto("/pt/posts/03-vivo/");
   await hydrated(other);
   await other.locator(".mais").dispatchEvent("click");
   await expect(other.locator("article .total")).toHaveText("2012");

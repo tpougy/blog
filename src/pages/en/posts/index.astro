@@ -1,16 +1,21 @@
 ---
 // index.astro
-import { isListed } from "@lib/drafts";
 import ArrowCard from "@components/ArrowCard.astro";
 import Container from "@components/Container.astro";
 import { BLOG } from "@consts";
 import PageLayout from "@layouts/PageLayout.astro";
+import { isListed } from "@lib/drafts";
 import { postsByYear } from "@lib/utils";
 import { getCollection } from "astro:content";
-import { getLangFromSlug, getLangFromUrl } from "../../../i18n/utils";
+import {
+  getLangFromSlug,
+  getLangFromUrl,
+  useTranslations,
+} from "../../../i18n/utils";
 
 const url = Astro.url;
 const lang = getLangFromUrl(url); // Detecta o idioma da URL
+const t = useTranslations(lang);
 
 // Os posts do idioma, agrupados por ano
 const years = postsByYear(
@@ -20,9 +25,14 @@ const years = postsByYear(
 );
 ---
 
-<PageLayout title={BLOG.TITLE} description={BLOG.DESCRIPTION}>
+<PageLayout
+  enableComments={false}
+  title={BLOG.TITLE}
+  description={BLOG.DESCRIPTION}
+>
   <Container>
     <h1 class="mb-5">Blog</h1>
+    {years.length === 0 && <p>{t("list.empty")}</p>}
     <div class="space-y-[52px]">
       {
         years.map(({ year, posts }) => (

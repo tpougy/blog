@@ -28,8 +28,8 @@ describe("extractDoc", () => {
       "<h1>Meu <code>título</code></h1><p>Corpo.</p>",
       "<meta name='description' content='Resumo &amp; mais'>",
     );
-    expect(extractDoc(html, "/pt/blog/a/")).toEqual({
-      url: "/pt/blog/a/",
+    expect(extractDoc(html, "/pt/posts/a/")).toEqual({
+      url: "/pt/posts/a/",
       title: "Meu título",
       description: "Resumo & mais",
       text: "Corpo.",
@@ -134,8 +134,8 @@ describe("searchIndex", () => {
 
   test("grava um índice por idioma, em ordem de endereço", async () => {
     const out = site({
-      "pt/blog/b/index.html": page("<h1>B</h1>dois"),
-      "pt/blog/a/index.html": page("<h1>A</h1>um"),
+      "pt/posts/b/index.html": page("<h1>B</h1>dois"),
+      "pt/posts/a/index.html": page("<h1>A</h1>um"),
       "pt/404.html": "<p>nada</p>",
       "en/projects/c/index.html": page("<h1>C</h1>three"),
       "index.html": page("raiz"),
@@ -145,8 +145,8 @@ describe("searchIndex", () => {
     const read = (lang: string) =>
       JSON.parse(readFileSync(join(out, `search/${lang}.json`), "utf-8"));
     expect(read("pt").map((d: { url: string }) => d.url)).toEqual([
-      "/pt/blog/a/",
-      "/pt/blog/b/",
+      "/pt/posts/a/",
+      "/pt/posts/b/",
     ]);
     expect(read("en")).toEqual([
       {

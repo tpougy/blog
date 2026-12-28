@@ -13,7 +13,7 @@ const { notFound = false } = Astro.props;
 const lang = getLangFromUrl(Astro.url);
 const t = useTranslations(lang);
 
-// A seção é o segundo trecho do endereço: /pt/blog/slug/ é "blog".
+// A seção é o segundo trecho do endereço: /pt/posts/slug/ é "posts".
 const section = Astro.url.pathname.split("/")[2];
 const current = (name: string) => (section === name ? "page" : undefined);
 
@@ -52,10 +52,10 @@ const item =
           </svg>
         </Link>
         <Link
-          href={`/${lang}/blog/`}
+          href={`/${lang}/posts/`}
           underline={false}
           class={item}
-          aria-current={current("blog")}
+          aria-current={current("posts")}
         >
           {t("header.blog")}
         </Link>

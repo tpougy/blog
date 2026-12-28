@@ -3,7 +3,7 @@ import type { SearchDoc } from "../../src/search/engine.ts";
 
 function docs(lang: string, items: [string, string, string][]): SearchDoc[] {
   return items.map(([title, description, text], i) => ({
-    url: `/${lang}/blog/${String(i + 1).padStart(2, "0")}/`,
+    url: `/${lang}/posts/${String(i + 1).padStart(2, "0")}/`,
     title,
     description,
     text,
@@ -183,7 +183,7 @@ export function bigCorpus(): SearchDoc[] {
         );
     }
     return {
-      url: `/pt/blog/${i}/`,
+      url: `/pt/posts/${i}/`,
       title: `${pick(rare)} ${pick(known)}`,
       description: `${pick(known)} ${pick(rare)}`,
       text: words.join(" "),

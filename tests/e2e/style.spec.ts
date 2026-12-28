@@ -3,8 +3,8 @@ import { expect, test } from "./test";
 
 const pagesOf = (lang: string) => [
   `/${lang}/`,
-  `/${lang}/blog/`,
-  `/${lang}/blog/01-getting-started/`,
+  `/${lang}/posts/`,
+  `/${lang}/posts/01-getting-started/`,
   `/${lang}/projects/`,
   `/${lang}/projects/project-1/`,
   `/${lang}/search/`,
@@ -77,7 +77,7 @@ test.describe("sem JavaScript", () => {
     }) => {
       for (const [route, text] of [
         [`/${lang}/`, "main p"],
-        [`/${lang}/blog/01-getting-started/`, "article p"],
+        [`/${lang}/posts/01-getting-started/`, "article p"],
       ]) {
         await page.goto(route);
         expect(await opacity(page.locator(text).first()), route).toBe(1);
@@ -158,7 +158,7 @@ for (const [lang, back, top] of [
   ["pt", "Voltar", "Voltar ao topo"],
   ["en", "Back", "Back to top"],
 ]) {
-  for (const path of ["blog/01-getting-started/", "projects/project-1/"]) {
+  for (const path of ["posts/01-getting-started/", "projects/project-1/"]) {
     test(`/${lang}/${path} tem os botões no próprio idioma`, async ({
       page,
     }) => {
@@ -188,7 +188,7 @@ for (const [lang, back, top] of [
   });
 }
 
-for (const route of ["/pt/", "/pt/blog/", "/en/projects/"]) {
+for (const route of ["/pt/", "/pt/posts/", "/en/projects/"]) {
   test(`${route}: uma palavra enorme no cartão não alarga a página`, async ({
     page,
   }) => {
@@ -207,7 +207,7 @@ for (const route of ["/pt/", "/pt/blog/", "/en/projects/"]) {
 
 // Os comentários ficam no <footer>: só a barra final tem fundo liso.
 test("o quadriculado passa por trás dos comentários", async ({ page }) => {
-  await page.goto("/pt/blog/01-getting-started/");
+  await page.goto("/pt/posts/01-getting-started/");
   const clear = "rgba(0, 0, 0, 0)";
   await expect(page.locator("footer")).toHaveCSS("background-color", clear);
   const bar = page.locator("footer > div", {
@@ -420,7 +420,7 @@ async function openComments(page: Page, lang: string) {
         })
       : route.abort(),
   );
-  await page.goto(`/${lang}/blog/01-getting-started/`);
+  await page.goto(`/${lang}/posts/01-getting-started/`);
   await expect(page.locator("footer").getByText("Autor")).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
@@ -1083,7 +1083,7 @@ test.describe("busca, a consulta no endereço", () => {
       await without(page, missing);
       await mockIndex(page, [
         ...DOCS,
-        doc("tres", "caqui", { url: "/pt/blog/01-getting-started/" }),
+        doc("tres", "caqui", { url: "/pt/posts/01-getting-started/" }),
       ]);
       await page.goto("/pt/search/#q=banana");
       await expect(searchCards(page)).toHaveAttribute("href", "/pt/dois/");
@@ -1231,7 +1231,7 @@ test.describe("busca, a consulta no endereço", () => {
       ),
     );
     await mockIndex(page, [
-      doc("um", "segredissimo", { url: "/pt/blog/01-getting-started/" }),
+      doc("um", "segredissimo", { url: "/pt/posts/01-getting-started/" }),
     ]);
     await page.goto("/pt/search/#q=segredissimo");
     await expect(searchCards(page)).toHaveCount(1);
@@ -1257,7 +1257,7 @@ test.describe("busca, a posição na lista", () => {
   // Trinta textos, todos com endereço de um post que existe.
   const LONG = Array.from({ length: 30 }, (_, i) =>
     doc(`n${i}`, `kiwi ${"palavra ".repeat(30)}`, {
-      url: `/pt/blog/01-getting-started/?n=${i}`,
+      url: `/pt/posts/01-getting-started/?n=${i}`,
     }),
   );
   const top = (page: Page) => page.evaluate(() => Math.round(scrollY));
@@ -1555,7 +1555,7 @@ test.describe(".press nas bordas", () => {
   const edges = ["esquerda", "cima", "direita", "baixo"];
 
   test("um cartão é clicável junto das quatro bordas", async ({ page }) => {
-    await page.goto("/pt/blog/");
+    await page.goto("/pt/posts/");
     await page.evaluate(() => document.fonts.ready);
     const card = page.locator("main li a.box").first();
     expect(await edgeClicks(page, card)).toEqual(edges);
@@ -1640,7 +1640,7 @@ test.describe(".press nas bordas", () => {
 test("um .press dentro do texto não tem o sublinhado dos links", async ({
   page,
 }) => {
-  await page.goto("/pt/blog/01-getting-started/");
+  await page.goto("/pt/posts/01-getting-started/");
   await page.locator("article").evaluate((article) => {
     const link = document.createElement("a");
     link.className = "box press";

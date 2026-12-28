@@ -5,10 +5,10 @@ const root = (page: Page) => page.locator("html");
 
 for (const lang of ["en", "pt"] as const) {
   const other = lang === "en" ? "pt" : "en";
-  const post = `/${lang}/blog/01-getting-started/`;
+  const post = `/${lang}/posts/01-getting-started/`;
   const routes = [
     `/${lang}/`,
-    `/${lang}/blog/`,
+    `/${lang}/posts/`,
     post,
     `/${lang}/projects/`,
     `/${lang}/projects/project-1/`,
@@ -171,12 +171,12 @@ for (const lang of ["en", "pt"] as const) {
         await expect(root(page)).toHaveAttribute("data-theme", "dark");
       };
 
-      await page.locator(`header a[href="/${lang}/blog/"]`).click();
-      await expectDarkAt(`/${lang}/blog/`, 1);
+      await page.locator(`header a[href="/${lang}/posts/"]`).click();
+      await expectDarkAt(`/${lang}/posts/`, 1);
       await page.goBack();
       await expectDarkAt(`/${lang}/`, 2);
       await page.goForward();
-      await expectDarkAt(`/${lang}/blog/`, 3);
+      await expectDarkAt(`/${lang}/posts/`, 3);
 
       await page.getByRole("button", { name: "Light theme" }).click();
       await expect(root(page)).toHaveAttribute("data-theme", "light");
@@ -217,7 +217,7 @@ test("todo item do RSS aponta para uma página que existe", async ({
   );
   for (const link of links) {
     const { pathname } = new URL(link);
-    expect(pathname).toMatch(/^\/(en|pt)\/(blog|projects)\/[^/]+\/$/);
+    expect(pathname).toMatch(/^\/(en|pt)\/(posts|projects)\/[^/]+\/$/);
     expect((await request.get(pathname)).status(), pathname).toBe(200);
   }
 });

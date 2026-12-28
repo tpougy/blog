@@ -1,10 +1,10 @@
 ---
-import { isListed } from "@lib/drafts";
 import ArrowCard from "@components/ArrowCard.astro";
 import Container from "@components/Container.astro";
 import Link from "@components/Link.astro";
 import { HOME, SITE, SOCIALS } from "@consts";
 import PageLayout from "@layouts/PageLayout.astro";
+import { isListed } from "@lib/drafts";
 import { getCollection } from "astro:content";
 import { getLangFromSlug, getLangFromUrl } from "../../i18n/utils";
 
@@ -41,38 +41,42 @@ const projects = (await getCollection("projects", isListed))
       </section>
 
       <!-- Blog -->
-      <section class="space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-y-2">
-          <h2 class="font-bold text-strong">Últimos posts</h2>
-          <Link href=`/${lang}/blog`> Ver todos os posts </Link>
-        </div>
-        <ul class="flex flex-col gap-[18px]">
-          {
-            blog.map((post) => (
-              <li>
-                <ArrowCard entry={post} />
-              </li>
-            ))
-          }
-        </ul>
-      </section>
+      {
+        blog.length > 0 && (
+          <section class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-y-2">
+              <h2 class="font-bold text-strong">Últimos posts</h2>
+              <Link href={`/${lang}/posts`}> Ver todos os posts </Link>
+            </div>
+            <ul class="flex flex-col gap-[18px]">
+              {blog.map((post) => (
+                <li>
+                  <ArrowCard entry={post} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )
+      }
 
       <!-- Projects -->
-      <section class="space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-y-2">
-          <h2 class="font-bold text-strong">Últimos projetos</h2>
-          <Link href=`/${lang}/projects`> Ver mais </Link>
-        </div>
-        <ul class="flex flex-col gap-[18px]">
-          {
-            projects.map((project) => (
-              <li>
-                <ArrowCard entry={project} />
-              </li>
-            ))
-          }
-        </ul>
-      </section>
+      {
+        projects.length > 0 && (
+          <section class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-y-2">
+              <h2 class="font-bold text-strong">Últimos projetos</h2>
+              <Link href={`/${lang}/projects`}> Ver mais </Link>
+            </div>
+            <ul class="flex flex-col gap-[18px]">
+              {projects.map((project) => (
+                <li>
+                  <ArrowCard entry={project} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )
+      }
 
       <!-- Social -->
       <section class="space-y-4">

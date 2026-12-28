@@ -23,7 +23,7 @@ const { class: className, toHome = false } = Astro.props;
 // rascunho escondido.
 const [, , section, slug] = url.pathname.split("/");
 const collection =
-  section === "blog" ? "posts" : section === "projects" ? "projects" : null;
+  section === "posts" || section === "projects" ? section : null;
 let alone = toHome;
 if (collection && slug) {
   // Os ids são "en/slug/article" nos posts e "en/nome" nos projetos.

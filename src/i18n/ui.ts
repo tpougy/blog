@@ -16,6 +16,8 @@ export const ui = {
     "header.blog": "blog",
     "header.projects": "projects",
 
+    "list.empty": "Nothing here yet",
+
     "nav.back": "Back",
     "nav.back_to_top": "Back to top",
 
@@ -67,6 +69,8 @@ export const ui = {
   pt: {
     "header.blog": "blog",
     "header.projects": "projetos",
+
+    "list.empty": "Nada por aqui ainda",
 
     "nav.back": "Voltar",
     "nav.back_to_top": "Voltar ao topo",

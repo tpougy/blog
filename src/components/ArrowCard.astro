@@ -7,11 +7,10 @@ type Props = {
 };
 
 const { entry } = Astro.props;
-const urlSegment = entry.collection === "posts" ? "blog" : entry.collection;
 ---
 
 <a
-  href={`/${getLangFromSlug(entry.id)}/${urlSegment}/${getPureSlug(entry.id)}/`}
+  href={`/${getLangFromSlug(entry.id)}/${entry.collection}/${getPureSlug(entry.id)}/`}
   class="box press flex items-center gap-4 px-4 py-3.5 text-ink"
 >
   <span class="min-w-0 flex-1 break-words">

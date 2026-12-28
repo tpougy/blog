@@ -26,12 +26,14 @@ elif [[ $mode == minimo ]]; then
   cp -R tests/fixtures/content "$scratch/content"
   rm -r "$scratch"/content/{components,mdsvex,package.json,bun.lock}
   rm -r "$scratch"/content/posts/*/03-vivo
+  # Sem projetos em inglês, para o teste das seções vazias.
+  rm -r "$scratch"/content/projects/en
   # O bloco :::nota sai do post de texto, que não pode depender do resto.
   sed -i '/^:::nota/,/^:::$/d' "$scratch"/content/posts/*/02-texto/article.svx
   CONTENT_SOURCE="$scratch/content" bash build.sh
   export E2E_CONTENT=minimo
-  # Só os testes do post de texto.
-  bunx playwright test posts.spec.ts -g "post .svx de texto"
+  # Só os testes do post de texto e das seções vazias.
+  bunx playwright test posts.spec.ts -g "post .svx de texto|seção vazia"
   E2E_SERVER=dev bunx playwright test posts.spec.ts -g "post .svx de texto"
   exit
 else
