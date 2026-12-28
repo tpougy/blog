@@ -2,7 +2,7 @@
 // index.astro
 import ArrowCard from "@components/ArrowCard.astro";
 import Container from "@components/Container.astro";
-import { BLOG } from "@consts";
+import { POSTS } from "@consts";
 import PageLayout from "@layouts/PageLayout.astro";
 import { isListed } from "@lib/drafts";
 import { postsByYear } from "@lib/utils";
@@ -25,9 +25,9 @@ const years = postsByYear(
 );
 ---
 
-<PageLayout title={BLOG.TITLE} description={BLOG.DESCRIPTION}>
+<PageLayout title={POSTS.TITLE} description={POSTS.DESCRIPTION}>
   <Container>
-    <h1 class="mb-5">Blog</h1>
+    <h1 class="mb-5">Posts</h1>
     {years.length === 0 && <p>{t("list.empty")}</p>}
     <div class="space-y-[52px]">
       {

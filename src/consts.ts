@@ -15,8 +15,8 @@ export const HOME: Metadata = {
   LANG: "en",
 };
 
-export const BLOG: Metadata = {
-  TITLE: "Blog",
+export const POSTS: Metadata = {
+  TITLE: "Posts",
   DESCRIPTION: "A deep dive on tech stuff.",
   LANG: "en",
 };

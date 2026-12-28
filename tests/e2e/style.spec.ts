@@ -182,7 +182,7 @@ for (const [lang, back, top] of [
         return box.top + box.height / 2;
       }),
     );
-    // Nome, idioma, busca, blog e projetos.
+    // Nome, idioma, busca, posts e projetos.
     expect(centres).toHaveLength(5);
     expect(Math.max(...centres) - Math.min(...centres)).toBeLessThanOrEqual(4);
   });

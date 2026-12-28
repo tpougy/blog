@@ -13,7 +13,7 @@ export const showDefaultLang = true;
 
 export const ui = {
   en: {
-    "header.blog": "blog",
+    "header.posts": "posts",
     "header.projects": "projects",
 
     "list.empty": "Nothing here yet",
@@ -67,7 +67,7 @@ export const ui = {
     "comments.post.sending": "sending...",
   },
   pt: {
-    "header.blog": "blog",
+    "header.posts": "posts",
     "header.projects": "projetos",
 
     "list.empty": "Nada por aqui ainda",

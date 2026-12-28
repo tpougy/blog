@@ -1283,3 +1283,16 @@ test("seção vazia: a lista avisa que não há nada", async ({ page }) => {
     await expect(empty).toHaveCount(0);
   }
 });
+
+for (const lang of ["en", "pt"]) {
+  test(`${lang}: a lista se chama Posts no menu, na página e na aba`, async ({
+    page,
+  }) => {
+    await page.goto(`/${lang}/posts/`);
+    await expect(page.locator(`header a[href="/${lang}/posts/"]`)).toHaveText(
+      "posts",
+    );
+    await expect(page.locator("h1")).toHaveText("Posts");
+    await expect(page).toHaveTitle(/^Posts \|/);
+  });
+}
